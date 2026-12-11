@@ -1,0 +1,16 @@
+# IDEs & OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Secrets & Env
+.env
+.env.local
+**/application-local.yml
+**/application-local.properties
+
+# Frontend
+node_modules/
+dist/
