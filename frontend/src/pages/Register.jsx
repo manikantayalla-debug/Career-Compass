@@ -1,0 +1,73 @@
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import AuthLayout from '../components/AuthLayout.jsx'
+import { Arrow, Eye } from '../components/Icons.jsx'
+
+export default function Register() {
+  const navigate = useNavigate()
+  const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' })
+  const [showPassword, setShowPassword] = useState(false)
+  const [error, setError] = useState('')
+
+  // runs every time you type in any box
+  const update = (e) => {
+    setForm({ ...form, [e.target.id]: e.target.value })
+    setError('')
+  }
+
+  // runs when you press Register
+  const submit = (e) => {
+    e.preventDefault()
+    if (form.password !== form.confirm) {
+      setError('Passwords do not match')
+      return
+    }
+    // TODO: send the details to your backend
+    navigate('/')
+  }
+
+  const passwordType = showPassword ? 'text' : 'password'
+  const eyeButton = (
+    <button type="button" className="eye" aria-label="Show or hide password"
+      onClick={() => setShowPassword(!showPassword)}>
+      <Eye />
+    </button>
+  )
+
+  return (
+    <AuthLayout title={<>Start your journey towards<br />a <span>career-ready future.</span></>}>
+      <form className="card" onSubmit={submit}>
+        <span className="badge">Get Started</span>
+        <h2>Create Your Account</h2>
+        <p className="sub">Join Career Compass and begin your journey.</p>
+
+        <label htmlFor="name">Full Name</label>
+        <div className="field">
+          <input id="name" placeholder="Enter your full name" value={form.name} onChange={update} required />
+        </div>
+
+        <label htmlFor="email">Email Address</label>
+        <div className="field">
+          <input id="email" type="email" placeholder="you@example.com" value={form.email} onChange={update} required />
+        </div>
+
+        <label htmlFor="password">Password</label>
+        <div className="field">
+          <input id="password" type={passwordType} placeholder="Create a password" value={form.password} onChange={update} required />
+          {eyeButton}
+        </div>
+
+        <label htmlFor="confirm">Confirm Password</label>
+        <div className="field">
+          <input id="confirm" type={passwordType} placeholder="Confirm your password" value={form.confirm} onChange={update} required />
+          {eyeButton}
+        </div>
+
+        {error && <p className="error" role="alert">{error}</p>}
+
+        <button type="submit" className="submit">Register <Arrow /></button>
+        <p className="switch">Already have an account? <Link to="/">Login</Link></p>
+      </form>
+    </AuthLayout>
+  )
+}
