@@ -17,19 +17,71 @@ import progressActiveIcon from '../assets/icons/progress-active.svg'
 import logoutIcon from '../assets/icons/logout.svg'
 
 const STUDENT_NAV = [
-  { to: '/', label: 'Dashboard', icon: dashboardIcon, activeIcon: dashboardActiveIcon, end: true },
-  { to: '/career-selection', label: 'My Career', icon: careerIcon, activeIcon: careerIcon },
-  { to: '/assessment/mcq', label: 'Skill Assessment', icon: assessmentIcon, activeIcon: assessmentActiveIcon },
-  { to: '/skill-gap', label: 'Skill Gap Analysis', icon: gapIcon, activeIcon: gapActiveIcon },
-  { to: '/learning', label: 'Learning & Practice', icon: roadmapIcon, activeIcon: roadmapActiveIcon },
-  { to: '/reassessment', label: 'Reassessment', icon: assessmentIcon, activeIcon: assessmentActiveIcon },
-  { to: '/results', label: 'Results & Progress', icon: progressIcon, activeIcon: progressActiveIcon },
+  {
+    to: '/',
+    label: 'Dashboard',
+    icon: dashboardIcon,
+    activeIcon: dashboardActiveIcon,
+    end: true,
+  },
+  {
+    to: '/career-selection',
+    label: 'My Career',
+    icon: careerIcon,
+    activeIcon: careerIcon,
+  },
+  {
+    to: '/assessment/mcq',
+    label: 'Skill Assessment',
+    icon: assessmentIcon,
+    activeIcon: assessmentActiveIcon,
+  },
+  {
+    to: '/skill-gap',
+    label: 'Skill Gap Analysis',
+    icon: gapIcon,
+    activeIcon: gapActiveIcon,
+  },
+  {
+    to: '/learning',
+    label: 'Learning & Practice',
+    icon: roadmapIcon,
+    activeIcon: roadmapActiveIcon,
+  },
+  {
+    to: '/reassessment',
+    label: 'Reassessment',
+    icon: assessmentIcon,
+    activeIcon: assessmentActiveIcon,
+  },
+  {
+    to: '/results',
+    label: 'Results & Progress',
+    icon: progressIcon,
+    activeIcon: progressActiveIcon,
+  },
 ]
 
 const ADMIN_NAV = [
-  { to: '/admin', label: 'Dashboard', icon: dashboardIcon, activeIcon: dashboardActiveIcon, end: true },
-  { to: '/admin/content', label: 'Content Management', icon: roadmapIcon, activeIcon: roadmapActiveIcon },
-  { to: '/admin/reports', label: 'Student Reports', icon: gapIcon, activeIcon: gapActiveIcon },
+  {
+    to: '/admin',
+    label: 'Dashboard',
+    icon: dashboardIcon,
+    activeIcon: dashboardActiveIcon,
+    end: true,
+  },
+  {
+    to: '/admin/content',
+    label: 'Content Management',
+    icon: roadmapIcon,
+    activeIcon: roadmapActiveIcon,
+  },
+  {
+    to: '/admin/reports',
+    label: 'Student Reports',
+    icon: gapIcon,
+    activeIcon: gapActiveIcon,
+  },
 ]
 
 export default function PortalLayout({

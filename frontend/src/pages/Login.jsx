@@ -38,7 +38,13 @@ export default function Login() {
 
   return (
     <AuthLayout
-      title={<>Your Skills.<br />Your Path. <span>Your Future.</span></>}
+      title={
+        <>
+          Your Skills.
+          <br />
+          Your Path. <span>Your Future.</span>
+        </>
+      }
       intro="Discover your strengths, identify skill gaps and follow a personalized learning path to become career-ready."
     >
       <form className="card" onSubmit={submit}>
@@ -48,17 +54,34 @@ export default function Login() {
 
         <label htmlFor="email">Email Address</label>
         <div className="field">
-          <input id="email" type="email" autoComplete="email" placeholder="you@example.com"
-            value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <input
+            id="email"
+            type="email"
+            autoComplete="email"
+            placeholder="you@example.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
         </div>
 
         <label htmlFor="password">Password</label>
         <div className="field">
-          <input id="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password"
-            placeholder="Enter your password" value={password}
-            onChange={(e) => setPassword(e.target.value)} required />
-          <button type="button" className="eye" aria-label="Show or hide password"
-            onClick={() => setShowPassword(!showPassword)}>
+          <input
+            id="password"
+            type={showPassword ? 'text' : 'password'}
+            autoComplete="current-password"
+            placeholder="Enter your password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+          <button
+            type="button"
+            className="eye"
+            aria-label="Show or hide password"
+            onClick={() => setShowPassword(!showPassword)}
+          >
             <Eye />
           </button>
         </div>
@@ -69,12 +92,18 @@ export default function Login() {
           </label>
         </div>
 
-        {error && <p className="error" role="alert">{error}</p>}
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
 
         <button type="submit" className="submit" disabled={loading}>
           {loading ? 'Logging in...' : 'Login'} <Arrow />
         </button>
-        <p className="switch">Don't have an account? <Link to="/register">Register here</Link></p>
+        <p className="switch">
+          Don&apos;t have an account? <Link to="/register">Register here</Link>
+        </p>
       </form>
     </AuthLayout>
   )

@@ -5,7 +5,9 @@ export default function HeroPanel({ title, intro }) {
   return (
     <section className="hero">
       <div className="brand">
-        <span className="logo"><Compass /></span>
+        <span className="logo">
+          <Compass />
+        </span>
         Career Compass
       </div>
 
@@ -16,7 +18,9 @@ export default function HeroPanel({ title, intro }) {
         <Roadmap />
       </div>
 
-      <p className="tagline">Designed to help every learner move forward with confidence.</p>
+      <p className="tagline">
+        Designed to help every learner move forward with confidence.
+      </p>
     </section>
   )
 }

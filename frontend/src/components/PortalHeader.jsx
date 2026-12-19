@@ -18,7 +18,9 @@ export default function PortalHeader({
   },
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
-  const [theme, setTheme] = useState(() => localStorage.getItem('cc-theme') || 'light')
+  const [theme, setTheme] = useState(
+    () => localStorage.getItem('cc-theme') || 'light'
+  )
   const menuRef = useRef(null)
 
   useEffect(() => {
@@ -52,16 +54,43 @@ export default function PortalHeader({
             type="button"
             className="portal-icon-btn"
             onClick={toggleTheme}
-            title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            title={
+              theme === 'dark'
+                ? 'Switch to light theme'
+                : 'Switch to dark theme'
+            }
+            aria-label={
+              theme === 'dark'
+                ? 'Switch to light theme'
+                : 'Switch to dark theme'
+            }
           >
             {theme === 'dark' ? (
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: '#facc15' }}>
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                style={{ color: '#facc15' }}
+              >
                 <circle cx="12" cy="12" r="4" />
                 <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
               </svg>
             ) : (
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1e2f65" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="#1e2f65"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
                 <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
               </svg>
             )}
@@ -84,7 +113,9 @@ export default function PortalHeader({
                 </span>
                 <span className="portal-avatar-meta">
                   <span className="portal-avatar-name">{profile.name}</span>
-                  <span className="portal-avatar-role">{profile.role || 'Student'}</span>
+                  <span className="portal-avatar-role">
+                    {profile.role || 'Student'}
+                  </span>
                 </span>
               </button>
 
@@ -93,7 +124,9 @@ export default function PortalHeader({
                   <div className="portal-profile-info">
                     <p className="portal-profile-name">{profile.name}</p>
                     <p className="portal-profile-meta">{profile.email}</p>
-                    <p className="portal-profile-meta">Track: {profile.career}</p>
+                    <p className="portal-profile-meta">
+                      Track: {profile.career}
+                    </p>
                   </div>
                   <Link
                     to="/career-selection"
@@ -113,9 +146,9 @@ export default function PortalHeader({
                     to="/login"
                     className="portal-profile-link portal-profile-link--danger"
                     onClick={() => {
-                        localStorage.removeItem('cc_token')
-                        localStorage.removeItem('cc_user')
-                        setMenuOpen(false)
+                      localStorage.removeItem('cc_token')
+                      localStorage.removeItem('cc_user')
+                      setMenuOpen(false)
                     }}
                   >
                     Logout
@@ -133,7 +166,9 @@ export default function PortalHeader({
         <div className="portal-intro">
           <h1 className="portal-title">{title}</h1>
           {subtitle && (
-            <p className={`portal-subtitle${largeSubtitle ? ' portal-subtitle--lg' : ''}`}>
+            <p
+              className={`portal-subtitle${largeSubtitle ? ' portal-subtitle--lg' : ''}`}
+            >
               {subtitle}
             </p>
           )}
