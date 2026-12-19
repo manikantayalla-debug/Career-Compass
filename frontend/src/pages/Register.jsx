@@ -5,7 +5,12 @@ import { Arrow, Eye } from '../components/Icons.jsx'
 
 export default function Register() {
   const navigate = useNavigate()
-  const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' })
+  const [form, setForm] = useState({
+    name: '',
+    email: '',
+    password: '',
+    confirm: '',
+  })
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -52,14 +57,25 @@ export default function Register() {
 
   const passwordType = showPassword ? 'text' : 'password'
   const eyeButton = (
-    <button type="button" className="eye" aria-label="Show or hide password"
-      onClick={() => setShowPassword(!showPassword)}>
+    <button
+      type="button"
+      className="eye"
+      aria-label="Show or hide password"
+      onClick={() => setShowPassword(!showPassword)}
+    >
       <Eye />
     </button>
   )
 
   return (
-    <AuthLayout title={<>Start your journey towards<br />a <span>career-ready future.</span></>}>
+    <AuthLayout
+      title={
+        <>
+          Start your journey towards
+          <br />a <span>career-ready future.</span>
+        </>
+      }
+    >
       <form className="card" onSubmit={submit}>
         <span className="badge">Get Started</span>
         <h2>Create Your Account</h2>
@@ -67,32 +83,65 @@ export default function Register() {
 
         <label htmlFor="name">Full Name</label>
         <div className="field">
-          <input id="name" placeholder="Enter your full name" value={form.name} onChange={update} required />
+          <input
+            id="name"
+            placeholder="Enter your full name"
+            value={form.name}
+            onChange={update}
+            required
+          />
         </div>
 
         <label htmlFor="email">Email Address</label>
         <div className="field">
-          <input id="email" type="email" placeholder="you@example.com" value={form.email} onChange={update} required />
+          <input
+            id="email"
+            type="email"
+            placeholder="you@example.com"
+            value={form.email}
+            onChange={update}
+            required
+          />
         </div>
 
         <label htmlFor="password">Password</label>
         <div className="field">
-          <input id="password" type={passwordType} placeholder="Create a password" value={form.password} onChange={update} required />
+          <input
+            id="password"
+            type={passwordType}
+            placeholder="Create a password"
+            value={form.password}
+            onChange={update}
+            required
+          />
           {eyeButton}
         </div>
 
         <label htmlFor="confirm">Confirm Password</label>
         <div className="field">
-          <input id="confirm" type={passwordType} placeholder="Confirm your password" value={form.confirm} onChange={update} required />
+          <input
+            id="confirm"
+            type={passwordType}
+            placeholder="Confirm your password"
+            value={form.confirm}
+            onChange={update}
+            required
+          />
           {eyeButton}
         </div>
 
-        {error && <p className="error" role="alert">{error}</p>}
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
 
         <button type="submit" className="submit" disabled={loading}>
           {loading ? 'Registering...' : 'Register'} <Arrow />
         </button>
-        <p className="switch">Already have an account? <Link to="/login">Login</Link></p>
+        <p className="switch">
+          Already have an account? <Link to="/login">Login</Link>
+        </p>
       </form>
     </AuthLayout>
   )

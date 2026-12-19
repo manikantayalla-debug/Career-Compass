@@ -91,7 +91,9 @@ export default function Dashboard({ data = studentDashboardData }) {
                 <p className="journey-step-title">{stage.title}</p>
                 <span
                   className={`journey-step-status${
-                    stage.state === 'active' ? ' journey-step-status--active' : ''
+                    stage.state === 'active'
+                      ? ' journey-step-status--active'
+                      : ''
                   }`}
                 >
                   {stage.status}
@@ -106,7 +108,8 @@ export default function Dashboard({ data = studentDashboardData }) {
         <div>
           <h2 className="cc-section-title">Recommended Learning</h2>
           <p className="portal-subtitle" style={{ marginTop: 6 }}>
-            Focus on these four skills to move closer to your Web Developer career.
+            Focus on these four skills to move closer to your Web Developer
+            career.
           </p>
         </div>
 

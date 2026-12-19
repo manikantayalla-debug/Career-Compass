@@ -39,7 +39,7 @@
   --cc-code-comment: #8dc7aa;
 }
 
-[data-theme="dark"] {
+[data-theme='dark'] {
   --cc-bg: #0f172a;
   --cc-surface: #182238;
   --cc-border: #2b3957;
@@ -65,7 +65,11 @@
   width: 100%;
   background: var(--cc-bg);
   color: var(--cc-text);
-  font-family: Inter, system-ui, -apple-system, sans-serif;
+  font-family:
+    Inter,
+    system-ui,
+    -apple-system,
+    sans-serif;
 }
 
 /* ===== Sidebar ===== */
@@ -81,7 +85,9 @@
   position: sticky;
   top: 0;
   height: 100vh;
-  transition: width 0.2s ease, padding 0.2s ease;
+  transition:
+    width 0.2s ease,
+    padding 0.2s ease;
 }
 
 .portal-sidebar.collapsed {
@@ -207,7 +213,9 @@
   line-height: 21px;
   color: var(--cc-sidebar-link);
   text-decoration: none;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .portal-nav-item:hover {
@@ -254,7 +262,10 @@
   line-height: 21px;
   text-decoration: none;
   border-radius: 8px;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .portal-logout-btn:hover {
@@ -488,41 +499,41 @@
   background: rgba(220, 76, 100, 0.12);
 }
 
-[data-theme="dark"] .cc-section-title,
-[data-theme="dark"] .cc-stat-value,
-[data-theme="dark"] .journey-step-title,
-[data-theme="dark"] .topic-card-title,
-[data-theme="dark"] .portal-profile-name,
-[data-theme="dark"] .portal-profile-link {
+[data-theme='dark'] .cc-section-title,
+[data-theme='dark'] .cc-stat-value,
+[data-theme='dark'] .journey-step-title,
+[data-theme='dark'] .topic-card-title,
+[data-theme='dark'] .portal-profile-name,
+[data-theme='dark'] .portal-profile-link {
   color: var(--cc-text);
 }
 
-[data-theme="dark"] .cc-stat-value--blue {
+[data-theme='dark'] .cc-stat-value--blue {
   color: #60a5fa;
 }
 
-[data-theme="dark"] .journey-circle {
+[data-theme='dark'] .journey-circle {
   background: var(--cc-surface);
   border-color: var(--cc-border);
   color: var(--cc-muted);
 }
 
-[data-theme="dark"] .journey-circle--active {
+[data-theme='dark'] .journey-circle--active {
   background: var(--cc-soft-blue-3);
   border-color: #60a5fa;
   color: #e6edf7;
 }
 
-[data-theme="dark"] .journey-step-status--active {
+[data-theme='dark'] .journey-step-status--active {
   background: var(--cc-soft-blue-3);
   color: #e6edf7;
 }
 
-[data-theme="dark"] .cc-progress-fill--navy {
+[data-theme='dark'] .cc-progress-fill--navy {
   background: #60a5fa;
 }
 
-[data-theme="dark"] .portal-avatar-circle img {
+[data-theme='dark'] .portal-avatar-circle img {
   filter: brightness(0) invert(1);
 }
 
@@ -620,7 +631,11 @@
   display: flex;
   flex-direction: column;
   color: var(--cc-text);
-  font-family: Inter, system-ui, -apple-system, sans-serif;
+  font-family:
+    Inter,
+    system-ui,
+    -apple-system,
+    sans-serif;
 }
 
 .assessment-topbar {
@@ -750,7 +765,7 @@
 }
 
 .mcq-option.selected .mcq-radio::after {
-  content: "";
+  content: '';
   width: 10px;
   height: 10px;
   border-radius: 5px;
@@ -838,7 +853,8 @@
 .coding-editor-area {
   background: var(--cc-code-bg);
   color: #e6edf7;
-  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-family:
+    'IBM Plex Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
   font-size: 14px;
   line-height: 21px;
   padding: 24px;
@@ -998,7 +1014,9 @@
   border: 1px solid transparent;
   text-decoration: none;
   white-space: nowrap;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .cc-btn--full {
@@ -1053,7 +1071,7 @@
 }
 
 .journey-step::before {
-  content: "";
+  content: '';
   position: absolute;
   top: 19px;
   left: 0;
@@ -1064,7 +1082,7 @@
 }
 
 .journey-step::after {
-  content: "";
+  content: '';
   position: absolute;
   top: 19px;
   left: 50%;

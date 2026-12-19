@@ -10,11 +10,15 @@ export default function CareerSelection({ data = careerSelectionData }) {
 
   // Store which career card and technologies the student picked
   const [selectedCareerId, setSelectedCareerId] = useState(data.careers[0].id)
-  const [selectedTechs, setSelectedTechs] = useState(['HTML & CSS', 'JavaScript'])
+  const [selectedTechs, setSelectedTechs] = useState([
+    'HTML & CSS',
+    'JavaScript',
+  ])
 
   // Find the full career object for the selected ID
   const currentCareer =
-    data.careers.find((career) => career.id === selectedCareerId) || data.careers[0]
+    data.careers.find((career) => career.id === selectedCareerId) ||
+    data.careers[0]
 
   // Switch career and auto-select its first 2 technologies
   function handleCareerSelect(career) {
@@ -48,12 +52,20 @@ export default function CareerSelection({ data = careerSelectionData }) {
       {/* Summary banner showing current choice */}
       <section
         className="cc-card--soft"
-        style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16 }}
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 16,
+        }}
       >
         <div>
-          <h2 className="cc-section-title">Selected Career: {currentCareer.name}</h2>
+          <h2 className="cc-section-title">
+            Selected Career: {currentCareer.name}
+          </h2>
           <p className="portal-subtitle" style={{ marginTop: 4 }}>
-            {selectedTechs.length} technologies selected for your baseline assessment.
+            {selectedTechs.length} technologies selected for your baseline
+            assessment.
           </p>
         </div>
         <StatusBadge tone="blue">{currentCareer.category}</StatusBadge>
@@ -73,15 +85,34 @@ export default function CareerSelection({ data = careerSelectionData }) {
                 onClick={() => handleCareerSelect(career)}
                 className={`career-option-card${isSelected ? ' selected' : ''}`}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
-                  <span style={{ fontSize: 16, fontWeight: 600, color: 'var(--cc-text)' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    width: '100%',
+                  }}
+                >
+                  <span
+                    style={{
+                      fontSize: 16,
+                      fontWeight: 600,
+                      color: 'var(--cc-text)',
+                    }}
+                  >
                     {career.name}
                   </span>
                   <StatusBadge tone={isSelected ? 'blue' : 'grey'}>
                     {isSelected ? 'Selected' : career.category}
                   </StatusBadge>
                 </div>
-                <p style={{ fontSize: 13, lineHeight: '20px', color: 'var(--cc-muted)' }}>
+                <p
+                  style={{
+                    fontSize: 13,
+                    lineHeight: '20px',
+                    color: 'var(--cc-muted)',
+                  }}
+                >
                   {career.description}
                 </p>
               </button>
@@ -91,12 +122,28 @@ export default function CareerSelection({ data = careerSelectionData }) {
       </section>
 
       {/* Step 2: Technology Chips */}
-      <section className="cc-card" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+      <section
+        className="cc-card"
+        style={{
+          padding: 24,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 16,
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 12,
+          }}
+        >
           <div>
             <h2 className="cc-section-title">2. Select Technologies</h2>
             <p className="portal-subtitle">
-              Pick the technologies you want to practice for {currentCareer.name}.
+              Pick the technologies you want to practice for{' '}
+              {currentCareer.name}.
             </p>
           </div>
           <StatusBadge tone="grey">{selectedTechs.length} selected</StatusBadge>

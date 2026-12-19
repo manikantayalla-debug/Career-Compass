@@ -1,8 +1,4 @@
-export default function ProgressBar({
-  value = 0,
-  size = 'md',
-  tone = 'blue',
-}) {
+export default function ProgressBar({ value = 0, size = 'md', tone = 'blue' }) {
   const clamped = Math.max(0, Math.min(100, Number(value) || 0))
   const trackClass =
     size === 'sm'
@@ -12,10 +8,18 @@ export default function ProgressBar({
         : 'cc-progress-track'
 
   const fillClass =
-    tone === 'navy' ? 'cc-progress-fill cc-progress-fill--navy' : 'cc-progress-fill'
+    tone === 'navy'
+      ? 'cc-progress-fill cc-progress-fill--navy'
+      : 'cc-progress-fill'
 
   return (
-    <div className={trackClass} role="progressbar" aria-valuenow={clamped} aria-valuemin={0} aria-valuemax={100}>
+    <div
+      className={trackClass}
+      role="progressbar"
+      aria-valuenow={clamped}
+      aria-valuemin={0}
+      aria-valuemax={100}
+    >
       <div className={fillClass} style={{ width: `${clamped}%` }} />
     </div>
   )

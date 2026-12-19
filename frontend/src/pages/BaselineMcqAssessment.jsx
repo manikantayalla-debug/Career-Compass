@@ -49,20 +49,47 @@ export default function BaselineMcqAssessment({ data = baselineMcqData }) {
 
       <div className="assessment-body">
         {/* Top title and countdown box */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16 }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 16,
+          }}
+        >
           <div>
             <h1 className="portal-title">{data.title}</h1>
-            <p className="portal-subtitle portal-subtitle--lg">{data.subtitle}</p>
+            <p className="portal-subtitle portal-subtitle--lg">
+              {data.subtitle}
+            </p>
           </div>
 
           <div
             className="cc-card--soft"
-            style={{ width: 192, padding: '12px 20px', display: 'flex', flexDirection: 'column' }}
+            style={{
+              width: 192,
+              padding: '12px 20px',
+              display: 'flex',
+              flexDirection: 'column',
+            }}
           >
-            <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--cc-muted)' }}>
+            <span
+              style={{
+                fontSize: 12,
+                fontWeight: 500,
+                color: 'var(--cc-muted)',
+              }}
+            >
               Time remaining
             </span>
-            <span style={{ fontSize: 26, fontWeight: 600, lineHeight: '39px', color: 'var(--cc-text)' }}>
+            <span
+              style={{
+                fontSize: 26,
+                fontWeight: 600,
+                lineHeight: '39px',
+                color: 'var(--cc-text)',
+              }}
+            >
               {data.timeRemaining}
             </span>
           </div>
@@ -72,7 +99,13 @@ export default function BaselineMcqAssessment({ data = baselineMcqData }) {
         <div className="mcq-layout">
           <section className="mcq-card">
             <div className="mcq-card-top">
-              <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--cc-blue)' }}>
+              <span
+                style={{
+                  fontSize: 14,
+                  fontWeight: 600,
+                  color: 'var(--cc-blue)',
+                }}
+              >
                 Question {questionNumber} of {totalQuestions}
               </span>
               <StatusBadge tone="blue">{currentQuestion.category}</StatusBadge>
@@ -123,7 +156,14 @@ export default function BaselineMcqAssessment({ data = baselineMcqData }) {
           </section>
 
           <aside className="mcq-nav-card">
-            <h2 style={{ fontSize: 18, fontWeight: 600, lineHeight: '27px', color: 'var(--cc-text)' }}>
+            <h2
+              style={{
+                fontSize: 18,
+                fontWeight: 600,
+                lineHeight: '27px',
+                color: 'var(--cc-text)',
+              }}
+            >
               Question Navigation
             </h2>
             <p style={{ marginTop: 6, fontSize: 13, color: 'var(--cc-muted)' }}>
@@ -155,15 +195,24 @@ export default function BaselineMcqAssessment({ data = baselineMcqData }) {
 
             <div className="mcq-legend">
               <div className="mcq-legend-item">
-                <span className="mcq-swatch" style={{ background: 'var(--cc-blue)' }} />
+                <span
+                  className="mcq-swatch"
+                  style={{ background: 'var(--cc-blue)' }}
+                />
                 <span>Current</span>
               </div>
               <div className="mcq-legend-item">
-                <span className="mcq-swatch" style={{ background: 'var(--cc-green-accent)' }} />
+                <span
+                  className="mcq-swatch"
+                  style={{ background: 'var(--cc-green-accent)' }}
+                />
                 <span>Answered</span>
               </div>
               <div className="mcq-legend-item">
-                <span className="mcq-swatch" style={{ background: '#cbd2de' }} />
+                <span
+                  className="mcq-swatch"
+                  style={{ background: '#cbd2de' }}
+                />
                 <span>Unanswered</span>
               </div>
             </div>
@@ -178,8 +227,18 @@ export default function BaselineMcqAssessment({ data = baselineMcqData }) {
           </aside>
         </div>
 
-        <footer style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'var(--cc-muted)' }}>
-          <span>Choose one answer per question. You can review your answers before submitting.</span>
+        <footer
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            fontSize: 13,
+            color: 'var(--cc-muted)',
+          }}
+        >
+          <span>
+            Choose one answer per question. You can review your answers before
+            submitting.
+          </span>
           <span style={{ fontWeight: 500 }}>{data.durationLabel}</span>
         </footer>
       </div>

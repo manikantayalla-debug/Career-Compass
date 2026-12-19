@@ -39,8 +39,18 @@ export const studentDashboardData = {
     summary: '2 of 4 stages complete',
     stages: [
       { id: 1, title: 'Skill Assessment', status: 'Completed', state: 'done' },
-      { id: 2, title: 'Skill Gap Analysis', status: 'Completed', state: 'done' },
-      { id: 3, title: 'Personalized Roadmap', status: 'In progress', state: 'active' },
+      {
+        id: 2,
+        title: 'Skill Gap Analysis',
+        status: 'Completed',
+        state: 'done',
+      },
+      {
+        id: 3,
+        title: 'Personalized Roadmap',
+        status: 'In progress',
+        state: 'active',
+      },
       { id: 4, title: 'Reassessment', status: 'Pending', state: 'pending' },
     ],
   },
@@ -78,28 +88,44 @@ export const careerSelectionData = {
       id: 'web-developer',
       name: 'Web Developer',
       category: 'Software Engineering',
-      description: 'Build responsive websites, web apps, and interactive user interfaces.',
-      technologies: ['HTML & CSS', 'JavaScript', 'React', 'SQL', 'Git & GitHub'],
+      description:
+        'Build responsive websites, web apps, and interactive user interfaces.',
+      technologies: [
+        'HTML & CSS',
+        'JavaScript',
+        'React',
+        'SQL',
+        'Git & GitHub',
+      ],
     },
     {
       id: 'data-analyst',
       name: 'Data Analyst',
       category: 'Data & Analytics',
-      description: 'Analyze datasets, write SQL queries, and create clear visual reports.',
+      description:
+        'Analyze datasets, write SQL queries, and create clear visual reports.',
       technologies: ['Python', 'SQL', 'Excel', 'Power BI', 'Statistics'],
     },
     {
       id: 'mobile-developer',
       name: 'Mobile App Developer',
       category: 'Software Engineering',
-      description: 'Design and build cross-platform mobile applications for iOS and Android.',
-      technologies: ['JavaScript', 'React Native', 'Flutter', 'REST APIs', 'Git'],
+      description:
+        'Design and build cross-platform mobile applications for iOS and Android.',
+      technologies: [
+        'JavaScript',
+        'React Native',
+        'Flutter',
+        'REST APIs',
+        'Git',
+      ],
     },
     {
       id: 'cloud-engineer',
       name: 'Cloud Engineer',
       category: 'Infrastructure',
-      description: 'Deploy, monitor, and scale cloud services and CI/CD pipelines.',
+      description:
+        'Deploy, monitor, and scale cloud services and CI/CD pipelines.',
       technologies: ['Linux', 'Docker', 'AWS', 'Networking', 'Python'],
     },
   ],
@@ -107,7 +133,8 @@ export const careerSelectionData = {
 
 export const baselineMcqData = {
   title: 'Baseline MCQ Assessment',
-  subtitle: 'Answer the questions below to understand your current skill level.',
+  subtitle:
+    'Answer the questions below to understand your current skill level.',
   timeRemaining: '45:00',
   durationLabel: '20 questions  •  45 minutes',
   totalQuestions: 20,
@@ -115,7 +142,8 @@ export const baselineMcqData = {
     {
       id: 1,
       category: 'Programming',
-      question: 'Question 1: Which keyword is used to define a function in Python?',
+      question:
+        'Question 1: Which keyword is used to define a function in Python?',
       options: ['A. function', 'B. def', 'C. fun', 'D. define'],
     },
     {
@@ -127,13 +155,20 @@ export const baselineMcqData = {
     {
       id: 3,
       category: 'JavaScript',
-      question: 'Question 3: Which method converts a JSON string into a JavaScript object?',
-      options: ['A. JSON.stringify()', 'B. JSON.parse()', 'C. JSON.convert()', 'D. JSON.object()'],
+      question:
+        'Question 3: Which method converts a JSON string into a JavaScript object?',
+      options: [
+        'A. JSON.stringify()',
+        'B. JSON.parse()',
+        'C. JSON.convert()',
+        'D. JSON.object()',
+      ],
     },
     {
       id: 4,
       category: 'Databases',
-      question: 'Question 4: Which SQL clause is used to filter rows returned by a SELECT query?',
+      question:
+        'Question 4: Which SQL clause is used to filter rows returned by a SELECT query?',
       options: ['A. ORDER BY', 'B. GROUP BY', 'C. WHERE', 'D. HAVING'],
     },
   ],
@@ -145,7 +180,8 @@ export const codingAssessmentData = {
   timeRemaining: '35:00',
   problem: {
     title: 'Problem: Check Even or Odd',
-    description: 'Write a Python program to check whether a given number is even or odd.',
+    description:
+      'Write a Python program to check whether a given number is even or odd.',
     input: 'A single integer.',
     output: 'Print "Even" if the number is even, otherwise print "Odd".',
     sampleInput: '8',
