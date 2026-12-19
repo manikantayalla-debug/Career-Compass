@@ -76,9 +76,13 @@ export default function PortalHeader({
                 Results & Progress
               </Link>
               <Link
-                to="/"
+                to="/login"
                 className="portal-profile-link portal-profile-link--danger"
-                onClick={() => setMenuOpen(false)}
+                onClick={() => {
+                  localStorage.removeItem('cc_token')
+                  localStorage.removeItem('cc_user')
+                  setMenuOpen(false)
+                }}
               >
                 Logout
               </Link>
