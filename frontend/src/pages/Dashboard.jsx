@@ -32,6 +32,7 @@ export default function Dashboard({ data = studentDashboardData }) {
   return (
     <PortalLayout portal="student" variant="compact">
       <PortalHeader
+        barTitle="Dashboard"
         title={`Welcome back, ${data.studentName}!`}
         subtitle="Continue working towards your career goals."
         rightType="avatar"
