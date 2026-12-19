@@ -17,7 +17,7 @@ import progressActiveIcon from '../assets/icons/progress-active.svg'
 import logoutIcon from '../assets/icons/logout.svg'
 
 const STUDENT_NAV = [
-  { to: '/dashboard', label: 'Dashboard', icon: dashboardIcon, activeIcon: dashboardActiveIcon },
+  { to: '/', label: 'Dashboard', icon: dashboardIcon, activeIcon: dashboardActiveIcon, end: true },
   { to: '/career-selection', label: 'My Career', icon: careerIcon, activeIcon: careerIcon },
   { to: '/assessment/mcq', label: 'Skill Assessment', icon: assessmentIcon, activeIcon: assessmentActiveIcon },
   { to: '/skill-gap', label: 'Skill Gap Analysis', icon: gapIcon, activeIcon: gapActiveIcon },
@@ -53,7 +53,7 @@ export default function PortalLayout({
         <div>
           <div className="portal-brand-row">
             <Link
-              to={isAdmin ? '/admin' : '/dashboard'}
+              to={isAdmin ? '/admin' : '/'}
               className="portal-brand"
               title="Career Compass"
             >
@@ -106,7 +106,15 @@ export default function PortalLayout({
 
         <div className="portal-sidebar-footer">
           <div className="portal-sidebar-divider" />
-          <Link to="/" className="portal-logout-btn" title={collapsed ? 'Logout' : undefined}>
+          <Link
+            to="/login"
+            className="portal-logout-btn"
+            title={collapsed ? 'Logout' : undefined}
+            onClick={() => {
+              localStorage.removeItem('cc_token')
+              localStorage.removeItem('cc_user')
+            }}
+          >
             <img src={logoutIcon} alt="" />
             <span className="portal-logout-label">Logout</span>
           </Link>

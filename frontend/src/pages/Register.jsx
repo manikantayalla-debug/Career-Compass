@@ -8,6 +8,7 @@ export default function Register() {
   const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' })
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
 
   // runs every time you type in any box
   const update = (e) => {
@@ -16,14 +17,37 @@ export default function Register() {
   }
 
   // runs when you press Register
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault()
     if (form.password !== form.confirm) {
       setError('Passwords do not match')
       return
     }
-    // TODO: send the details to your backend
-    navigate('/')
+    setLoading(true)
+    try {
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fullName: form.name,
+          email: form.email,
+          password: form.password,
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        const firstFieldError = data.fieldErrors
+          ? Object.values(data.fieldErrors)[0]
+          : null
+        setError(firstFieldError || data.message || 'Registration failed')
+        return
+      }
+      navigate('/login')
+    } catch {
+      setError('Unable to reach server. Please try again.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   const passwordType = showPassword ? 'text' : 'password'
@@ -65,8 +89,10 @@ export default function Register() {
 
         {error && <p className="error" role="alert">{error}</p>}
 
-        <button type="submit" className="submit">Register <Arrow /></button>
-        <p className="switch">Already have an account? <Link to="/">Login</Link></p>
+        <button type="submit" className="submit" disabled={loading}>
+          {loading ? 'Registering...' : 'Register'} <Arrow />
+        </button>
+        <p className="switch">Already have an account? <Link to="/login">Login</Link></p>
       </form>
     </AuthLayout>
   )
