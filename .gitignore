@@ -14,3 +14,8 @@ Thumbs.db
 # Frontend
 node_modules/
 dist/
+
+
+# Local-only Antigravity skills & Graphify outputs
+.agents/
+graphify-out/
