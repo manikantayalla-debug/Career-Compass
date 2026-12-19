@@ -8,11 +8,32 @@ export default function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault()
-    // TODO: check email and password with your backend
-    navigate('/dashboard')
+    setError('')
+    setLoading(true)
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setError(data.message || 'Invalid email or password')
+        return
+      }
+      localStorage.setItem('cc_token', data.accessToken)
+      localStorage.setItem('cc_user', JSON.stringify(data.user))
+      navigate('/')
+    } catch {
+      setError('Unable to reach server. Please try again.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -48,7 +69,11 @@ export default function Login() {
           </label>
         </div>
 
-        <button type="submit" className="submit">Login <Arrow /></button>
+        {error && <p className="error" role="alert">{error}</p>}
+
+        <button type="submit" className="submit" disabled={loading}>
+          {loading ? 'Logging in...' : 'Login'} <Arrow />
+        </button>
         <p className="switch">Don't have an account? <Link to="/register">Register here</Link></p>
       </form>
     </AuthLayout>
