@@ -41,14 +41,15 @@ export default function useProctoring({
     }
     try {
       const canvas = document.createElement('canvas')
-      canvas.width = 640
+      const targetWidth = Math.min(960, video.videoWidth)
+      canvas.width = targetWidth
       canvas.height = Math.max(
         360,
-        Math.round((video.videoHeight / video.videoWidth) * 640)
+        Math.round((video.videoHeight / video.videoWidth) * targetWidth)
       )
       const ctx = canvas.getContext('2d')
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
-      return canvas.toDataURL('image/jpeg', 0.5)
+      return canvas.toDataURL('image/webp', 0.72)
     } catch {
       return null
     }
