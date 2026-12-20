@@ -1,0 +1,105 @@
+package com.careercompass.career;
+
+import com.careercompass.career.dto.CareerOptionDto;
+import com.careercompass.career.dto.CareerSelectionRequest;
+import com.careercompass.career.dto.StudentSelectionResponse;
+import com.careercompass.career.dto.TechnologyDto;
+import com.careercompass.common.exception.ResourceNotFoundException;
+import com.careercompass.user.User;
+import com.careercompass.user.UserRepository;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+public class CareerService {
+
+    private final CareerRepository careerRepository;
+    private final TechnologyRepository technologyRepository;
+    private final UserCareerProfileRepository userCareerProfileRepository;
+    private final UserTargetTechnologyRepository userTargetTechnologyRepository;
+    private final UserRepository userRepository;
+
+    @Transactional(readOnly = true)
+    public List<CareerOptionDto> getAllCareers() {
+        List<Career> careers = careerRepository.findAllByOrderByCareerIdAsc();
+        Map<Long, List<TechnologyDto>> techByCareer =
+                technologyRepository.findAllByOrderByCareer_CareerIdAscTechnologyIdAsc().stream()
+                        .collect(Collectors.groupingBy(
+                                t -> t.getCareer().getCareerId(),
+                                LinkedHashMap::new,
+                                Collectors.mapping(TechnologyDto::from, Collectors.toList())));
+
+        return careers.stream()
+                .map(c -> CareerOptionDto.from(c, techByCareer.getOrDefault(c.getCareerId(), List.of())))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public StudentSelectionResponse getStudentSelection(UUID userId) {
+        return userCareerProfileRepository
+                .findByUser_UserIdAndPrimaryTrue(userId)
+                .map(profile -> {
+                    Career career = profile.getCareer();
+                    List<TechnologyDto> techs =
+                            userTargetTechnologyRepository.findByUserIdWithTechnology(userId).stream()
+                                    .map(ut -> TechnologyDto.from(ut.getTechnology()))
+                                    .toList();
+                    return new StudentSelectionResponse(
+                            career.getCareerId(),
+                            career.getCareerName(),
+                            career.getCareerType(),
+                            techs,
+                            !techs.isEmpty());
+                })
+                .orElseGet(StudentSelectionResponse::incomplete);
+    }
+
+    @Transactional
+    public StudentSelectionResponse saveStudentSelection(UUID userId, CareerSelectionRequest request) {
+        User user = userRepository.findById(userId).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+
+        Career career = careerRepository
+                .findById(request.careerId())
+                .orElseThrow(() -> new ResourceNotFoundException("Career not found"));
+
+        List<Long> uniqueTechIds = request.technologyIds().stream().distinct().toList();
+        List<Technology> technologies =
+                technologyRepository.findByTechnologyIdInAndCareer_CareerId(uniqueTechIds, career.getCareerId());
+
+        if (technologies.size() != uniqueTechIds.size()) {
+            throw new IllegalArgumentException("One or more selected technologies do not belong to the chosen career");
+        }
+
+        userCareerProfileRepository.deleteByUser_UserId(userId);
+        userCareerProfileRepository.flush();
+
+        userTargetTechnologyRepository.deleteByUser_UserId(userId);
+        userTargetTechnologyRepository.flush();
+
+        userCareerProfileRepository.save(UserCareerProfile.builder()
+                .user(user)
+                .career(career)
+                .primary(true)
+                .build());
+
+        List<UserTargetTechnology> targets = technologies.stream()
+                .map(tech -> UserTargetTechnology.builder()
+                        .user(user)
+                        .technology(tech)
+                        .build())
+                .toList();
+        userTargetTechnologyRepository.saveAll(targets);
+
+        List<TechnologyDto> techDtos =
+                technologies.stream().map(TechnologyDto::from).toList();
+        return new StudentSelectionResponse(
+                career.getCareerId(), career.getCareerName(), career.getCareerType(), techDtos, true);
+    }
+}

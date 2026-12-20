@@ -28,6 +28,17 @@ export default function Login() {
       }
       localStorage.setItem('cc_token', data.accessToken)
       localStorage.setItem('cc_user', JSON.stringify(data.user))
+
+      const selectionRes = await fetch('/api/careers/selection', {
+        headers: { Authorization: `Bearer ${data.accessToken}` },
+      })
+      if (selectionRes.ok) {
+        const selection = await selectionRes.json().catch(() => ({}))
+        if (!selection.onboardingComplete) {
+          navigate('/career-selection')
+          return
+        }
+      }
       navigate('/')
     } catch {
       setError('Unable to reach server. Please try again.')

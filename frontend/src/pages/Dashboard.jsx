@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import PortalLayout from '../components/PortalLayout.jsx'
 import PortalHeader from '../components/PortalHeader.jsx'
 import StatCard from '../components/StatCard.jsx'
@@ -29,18 +30,84 @@ const TOPIC_ICONS = {
 }
 
 export default function Dashboard({ data = studentDashboardData }) {
+  const navigate = useNavigate()
+  const [selection, setSelection] = useState(null)
+
+  const storedUser = (() => {
+    try {
+      return JSON.parse(localStorage.getItem('cc_user') || 'null')
+    } catch {
+      return null
+    }
+  })()
+
+  useEffect(() => {
+    const token = localStorage.getItem('cc_token')
+    if (!token) {
+      navigate('/login', { replace: true })
+      return
+    }
+
+    let cancelled = false
+    fetch('/api/careers/selection', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(async (res) => {
+        if (res.status === 401) {
+          localStorage.removeItem('cc_token')
+          localStorage.removeItem('cc_user')
+          navigate('/login', { replace: true })
+          return
+        }
+        if (!res.ok) return
+        const payload = await res.json()
+        if (!cancelled) {
+          if (!payload.onboardingComplete) {
+            navigate('/career-selection', { replace: true })
+          } else {
+            setSelection(payload)
+          }
+        }
+      })
+      .catch(() => {})
+
+    return () => {
+      cancelled = true
+    }
+  }, [navigate])
+
+  const studentName = storedUser?.fullName || data.studentName
+  const stats = data.stats.map((stat) => {
+    if (stat.id === 'selected-career' && selection?.careerName) {
+      return { ...stat, value: selection.careerName }
+    }
+    if (
+      stat.id === 'skills-to-improve' &&
+      selection?.selectedTechnologies?.length
+    ) {
+      const names = selection.selectedTechnologies.map((t) => t.name).join(', ')
+      return { ...stat, caption: names }
+    }
+    return stat
+  })
+
   return (
     <PortalLayout portal="student" variant="compact">
       <PortalHeader
         barTitle="Dashboard"
-        title={`Welcome back, ${data.studentName}!`}
+        title={`Welcome back, ${studentName}!`}
         subtitle="Continue working towards your career goals."
         rightType="avatar"
+        profile={{
+          name: studentName,
+          email: storedUser?.email || 'student@careercompass.edu',
+          career: selection?.careerName || 'Not selected',
+        }}
         largeSubtitle
       />
 
       <section className="cc-grid-4">
-        {data.stats.map((stat) => (
+        {stats.map((stat) => (
           <StatCard
             key={stat.id}
             label={stat.label}
