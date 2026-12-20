@@ -311,7 +311,7 @@ export default function CareerSelection() {
               </button>
               <button
                 type="button"
-                className="cc-btn cc-btn--navy"
+                className="cc-btn cc-btn--navy cc-btn--reactive"
                 disabled={saving}
                 onClick={handleSaveAndStart}
               >

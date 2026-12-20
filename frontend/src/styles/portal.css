@@ -1016,7 +1016,9 @@
   white-space: nowrap;
   transition:
     background-color 0.15s ease,
-    border-color 0.15s ease;
+    border-color 0.15s ease,
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .cc-btn--full {
@@ -1028,8 +1030,27 @@
   color: #ffffff;
 }
 
-.cc-btn--navy:hover {
+.cc-btn--navy:hover:not(:disabled) {
   background: #172552;
+}
+
+.cc-btn--reactive:hover:not(:disabled) {
+  background: #2563eb;
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px rgba(37, 99, 235, 0.28);
+}
+
+.cc-btn--reactive:active:not(:disabled) {
+  background: #1d4ed8;
+  transform: translateY(1px) scale(0.98);
+  box-shadow: 0 2px 6px rgba(29, 78, 216, 0.25);
+}
+
+.cc-btn--reactive:disabled {
+  opacity: 0.7;
+  cursor: wait;
+  transform: none;
+  box-shadow: none;
 }
 
 /* ===== Learning Journey Stepper (Student Dashboard) ===== */
