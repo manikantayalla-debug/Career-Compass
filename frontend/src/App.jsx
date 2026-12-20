@@ -5,6 +5,13 @@ import Dashboard from './pages/Dashboard.jsx'
 import CareerSelection from './pages/CareerSelection.jsx'
 import BaselineMcqAssessment from './pages/BaselineMcqAssessment.jsx'
 import CodingAssessment from './pages/CodingAssessment.jsx'
+import SkillGap from './pages/SkillGap.jsx'
+import LearningPractice from './pages/LearningPractice.jsx'
+import Reassessment from './pages/Reassessment.jsx'
+import ResultsProgress from './pages/ResultsProgress.jsx'
+import AdminDashboard from './pages/AdminDashboard.jsx'
+import AdminContent from './pages/AdminContent.jsx'
+import AdminReports from './pages/AdminReports.jsx'
 
 function ProtectedRoute({ children }) {
   const token = localStorage.getItem('cc_token')
@@ -70,6 +77,62 @@ export default function App() {
           <RequireOnboarding>
             <CodingAssessment />
           </RequireOnboarding>
+        }
+      />
+      <Route
+        path="/skill-gap"
+        element={
+          <RequireOnboarding>
+            <SkillGap />
+          </RequireOnboarding>
+        }
+      />
+      <Route
+        path="/learning"
+        element={
+          <RequireOnboarding>
+            <LearningPractice />
+          </RequireOnboarding>
+        }
+      />
+      <Route
+        path="/reassessment"
+        element={
+          <RequireOnboarding>
+            <Reassessment />
+          </RequireOnboarding>
+        }
+      />
+      <Route
+        path="/results"
+        element={
+          <RequireOnboarding>
+            <ResultsProgress />
+          </RequireOnboarding>
+        }
+      />
+      <Route
+        path="/admin"
+        element={
+          <ProtectedRoute>
+            <AdminDashboard />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/content"
+        element={
+          <ProtectedRoute>
+            <AdminContent />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/reports"
+        element={
+          <ProtectedRoute>
+            <AdminReports />
+          </ProtectedRoute>
         }
       />
       <Route path="*" element={<Navigate to="/" replace />} />
