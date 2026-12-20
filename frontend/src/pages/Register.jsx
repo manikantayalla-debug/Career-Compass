@@ -49,6 +49,7 @@ export default function Register() {
       }
       localStorage.setItem('cc_token', data.accessToken)
       localStorage.setItem('cc_user', JSON.stringify(data.user))
+      localStorage.setItem('cc_onboarding_complete', 'false')
       navigate('/career-selection')
     } catch {
       setError('Unable to reach server. Please try again.')

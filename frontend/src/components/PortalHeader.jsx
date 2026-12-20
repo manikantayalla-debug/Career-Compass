@@ -148,6 +148,7 @@ export default function PortalHeader({
                     onClick={() => {
                       localStorage.removeItem('cc_token')
                       localStorage.removeItem('cc_user')
+                      localStorage.removeItem('cc_onboarding_complete')
                       setMenuOpen(false)
                     }}
                   >

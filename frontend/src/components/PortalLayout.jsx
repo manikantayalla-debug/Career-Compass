@@ -90,7 +90,10 @@ export default function PortalLayout({
   children,
 }) {
   const [collapsed, setCollapsed] = useState(false)
+  const [navNotice, setNavNotice] = useState('')
   const isAdmin = portal === 'admin'
+  const onboardingLocked =
+    !isAdmin && localStorage.getItem('cc_onboarding_complete') !== 'true'
   const navItems = isAdmin ? ADMIN_NAV : STUDENT_NAV
   const mainClass =
     variant === 'compact'
@@ -105,9 +108,23 @@ export default function PortalLayout({
         <div>
           <div className="portal-brand-row">
             <Link
-              to={isAdmin ? '/admin' : '/'}
+              to={
+                isAdmin
+                  ? '/admin'
+                  : onboardingLocked
+                    ? '/career-selection'
+                    : '/'
+              }
               className="portal-brand"
               title="Career Compass"
+              onClick={(e) => {
+                if (onboardingLocked) {
+                  e.preventDefault()
+                  setNavNotice(
+                    'Please complete your Career & Technology Selection first before accessing other pages.'
+                  )
+                }
+              }}
             >
               <span className="portal-brand-mark">
                 <img src={compassIcon} alt="" />
@@ -137,6 +154,16 @@ export default function PortalLayout({
                 to={item.to}
                 end={item.end}
                 title={collapsed ? item.label : undefined}
+                onClick={(e) => {
+                  if (onboardingLocked && item.to !== '/career-selection') {
+                    e.preventDefault()
+                    setNavNotice(
+                      `Please complete your Career & Technology Selection first before opening ${item.label}.`
+                    )
+                  } else {
+                    setNavNotice('')
+                  }
+                }}
                 className={({ isActive }) =>
                   `portal-nav-item${isActive ? ' active' : ''}`
                 }
@@ -165,6 +192,7 @@ export default function PortalLayout({
             onClick={() => {
               localStorage.removeItem('cc_token')
               localStorage.removeItem('cc_user')
+              localStorage.removeItem('cc_onboarding_complete')
             }}
           >
             <img src={logoutIcon} alt="" />
@@ -173,7 +201,26 @@ export default function PortalLayout({
         </div>
       </aside>
 
-      <main className={mainClass}>{children}</main>
+      <main className={mainClass}>
+        {navNotice && (
+          <div
+            className="cc-card"
+            role="alert"
+            style={{
+              padding: '12px 16px',
+              marginBottom: 16,
+              borderColor: '#f59e0b',
+              background: '#fffbeb',
+              color: '#92400e',
+              fontSize: 14,
+              fontWeight: 500,
+            }}
+          >
+            {navNotice}
+          </div>
+        )}
+        {children}
+      </main>
     </div>
   )
 }

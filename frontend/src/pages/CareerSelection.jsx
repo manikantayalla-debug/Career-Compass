@@ -1,17 +1,21 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import PortalLayout from '../components/PortalLayout.jsx'
 import PortalHeader from '../components/PortalHeader.jsx'
 import StatusBadge from '../components/StatusBadge.jsx'
 
 export default function CareerSelection() {
   const navigate = useNavigate()
+  const location = useLocation()
   const [careers, setCareers] = useState([])
   const [selectedCareerId, setSelectedCareerId] = useState(null)
   const [selectedTechIds, setSelectedTechIds] = useState([])
+  const [onboardingComplete, setOnboardingComplete] = useState(
+    localStorage.getItem('cc_onboarding_complete') === 'true'
+  )
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(location.state?.onboardingNotice || '')
 
   useEffect(() => {
     const token = localStorage.getItem('cc_token')
@@ -47,11 +51,15 @@ export default function CareerSelection() {
         setCareers(careerList)
 
         if (existing?.onboardingComplete && existing.careerId) {
+          localStorage.setItem('cc_onboarding_complete', 'true')
+          setOnboardingComplete(true)
           setSelectedCareerId(existing.careerId)
           setSelectedTechIds(
             existing.selectedTechnologies?.map((t) => t.id) || []
           )
         } else if (careerList.length > 0) {
+          localStorage.setItem('cc_onboarding_complete', 'false')
+          setOnboardingComplete(false)
           setSelectedCareerId(careerList[0].id)
           setSelectedTechIds(
             careerList[0].technologies.slice(0, 2).map((t) => t.id)
@@ -123,6 +131,8 @@ export default function CareerSelection() {
         setError(data.message || 'Unable to save your selection')
         return
       }
+      localStorage.setItem('cc_onboarding_complete', 'true')
+      setOnboardingComplete(true)
       navigate('/assessment/mcq')
     } catch {
       setError('Unable to reach server. Please try again.')
@@ -287,7 +297,15 @@ export default function CareerSelection() {
               <button
                 type="button"
                 className="cc-btn cc-btn--outline"
-                onClick={() => navigate('/')}
+                onClick={() => {
+                  if (!onboardingComplete) {
+                    setError(
+                      'Please save your Career & Technology Selection first before going to Dashboard.'
+                    )
+                    return
+                  }
+                  navigate('/')
+                }}
               >
                 Back to Dashboard
               </button>

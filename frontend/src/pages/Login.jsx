@@ -34,6 +34,10 @@ export default function Login() {
       })
       if (selectionRes.ok) {
         const selection = await selectionRes.json().catch(() => ({}))
+        localStorage.setItem(
+          'cc_onboarding_complete',
+          String(Boolean(selection.onboardingComplete))
+        )
         if (!selection.onboardingComplete) {
           navigate('/career-selection')
           return
