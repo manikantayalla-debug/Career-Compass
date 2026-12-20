@@ -22,26 +22,38 @@ public class CareerDataSeeder implements ApplicationRunner {
         }
 
         seedCareer(
-                "Web Developer",
+                "Full Stack Web Developer",
                 "Build responsive websites, web apps, and interactive user interfaces.",
                 CareerType.TECH,
-                List.of("HTML & CSS", "JavaScript", "React", "SQL", "Git & GitHub"));
+                List.of("HTML & CSS", "JavaScript", "React", "Node.js", "SQL", "Git & GitHub"));
 
         seedCareer(
-                "Data Analyst",
-                "Analyze datasets, write SQL queries, and create clear visual reports.",
+                "Java Backend Developer",
+                "Design scalable APIs, microservices, and backend systems with Java and Spring Boot.",
                 CareerType.TECH,
-                List.of("Python", "SQL", "Excel", "Power BI", "Statistics"));
+                List.of(
+                        "Core Java",
+                        "Spring Boot",
+                        "REST APIs",
+                        "SQL",
+                        "Data Structures & Algorithms",
+                        "Git & GitHub"));
+
+        seedCareer(
+                "Data & AI Engineer",
+                "Analyze datasets, build ML pipelines, and work with statistical models in Python.",
+                CareerType.TECH,
+                List.of("Python", "NumPy & Pandas", "Machine Learning", "SQL", "Statistics", "Git & GitHub"));
 
         seedCareer(
                 "Mobile App Developer",
                 "Design and build cross-platform mobile applications for iOS and Android.",
                 CareerType.TECH,
-                List.of("JavaScript", "React Native", "Flutter", "REST APIs", "Git"));
+                List.of("JavaScript", "React Native", "Flutter", "REST APIs", "Git & GitHub"));
 
         seedCareer(
-                "Cloud Engineer",
-                "Deploy, monitor, and scale cloud services and CI/CD pipelines.",
+                "Cloud & DevOps Engineer",
+                "Deploy, containerize, monitor, and scale cloud services and CI/CD pipelines.",
                 CareerType.TECH,
                 List.of("Linux", "Docker", "AWS", "Networking", "Python"));
     }
