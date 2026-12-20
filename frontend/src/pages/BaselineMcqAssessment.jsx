@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import AssessmentTopbar from '../components/AssessmentTopbar.jsx'
 import StatusBadge from '../components/StatusBadge.jsx'
+import useProctoring from '../hooks/useProctoring.js'
 
 function formatCountdown(msRemaining) {
   const totalSeconds = Math.max(0, Math.floor(msRemaining / 1000))
@@ -15,8 +16,6 @@ export default function BaselineMcqAssessment() {
   const [session, setSession] = useState(null)
   const [currentIndex, setCurrentIndex] = useState(0)
   const [answers, setAnswers] = useState({})
-  const [strikeCount, setStrikeCount] = useState(0)
-  const [proctorWarning, setProctorWarning] = useState('')
   const [timeLeftMs, setTimeLeftMs] = useState(45 * 60 * 1000)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
@@ -29,11 +28,24 @@ export default function BaselineMcqAssessment() {
     answersRef.current = answers
   }, [answers])
 
+  const handleAutoSubmitRedirect = useCallback(() => {
+    navigate('/', { replace: true })
+  }, [navigate])
+
+  const proctor = useProctoring({
+    assessmentId: session?.assessmentId,
+    enabled: Boolean(session && !submitting),
+    initialStrikes: session?.strikeCount || 0,
+    maxStrikes: session?.maxStrikes || 3,
+    onAutoSubmit: handleAutoSubmitRedirect,
+  })
+
   const submitToBackend = useCallback(
     async (assessmentId, timedOut = false) => {
       if (submittingRef.current) return
       submittingRef.current = true
       setSubmitting(true)
+      proctor.stopProctoring()
 
       const token = localStorage.getItem('cc_token')
       try {
@@ -64,7 +76,7 @@ export default function BaselineMcqAssessment() {
         setSubmitting(false)
       }
     },
-    [navigate]
+    [navigate, proctor]
   )
 
   useEffect(() => {
@@ -98,7 +110,6 @@ export default function BaselineMcqAssessment() {
         if (!cancelled) {
           setSession(data)
           setAnswers(data.savedAnswers || {})
-          setStrikeCount(data.strikeCount || 0)
           if (data.expiresAt) {
             setTimeLeftMs(
               Math.max(0, new Date(data.expiresAt).getTime() - Date.now())
@@ -123,7 +134,7 @@ export default function BaselineMcqAssessment() {
   }, [navigate])
 
   useEffect(() => {
-    if (!session?.expiresAt) return
+    if (!session?.expiresAt || !proctor.proctorReady) return
     const targetMs = new Date(session.expiresAt).getTime()
 
     const timerId = window.setInterval(() => {
@@ -136,64 +147,7 @@ export default function BaselineMcqAssessment() {
     }, 1000)
 
     return () => window.clearInterval(timerId)
-  }, [session, submitToBackend])
-
-  useEffect(() => {
-    if (!session?.assessmentId) return
-
-    async function reportViolation(violationType) {
-      if (submittingRef.current) return
-      const token = localStorage.getItem('cc_token')
-      if (!token) return
-      try {
-        const res = await fetch(
-          `/api/assessments/${session.assessmentId}/violations`,
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify({ violationType }),
-          }
-        )
-        if (!res.ok) return
-        const payload = await res.json()
-        setStrikeCount(payload.strikeCount)
-        if (payload.autoSubmitted) {
-          setProctorWarning(
-            `Maximum strikes (${payload.maxStrikes}) reached. Assessment auto-submitted.`
-          )
-          navigate('/', { replace: true })
-        } else {
-          setProctorWarning(
-            `Proctoring warning (${payload.strikeCount}/${payload.maxStrikes}): stay on this tab during the assessment.`
-          )
-        }
-      } catch {
-        // Ignore transient network errors during proctor logging
-      }
-    }
-
-    function handleVisibilityChange() {
-      if (document.hidden) {
-        reportViolation('TAB_BLUR')
-      }
-    }
-
-    function handleFullscreenChange() {
-      if (!document.fullscreenElement && session.questions?.length > 0) {
-        reportViolation('FULLSCREEN_EXIT')
-      }
-    }
-
-    document.addEventListener('visibilitychange', handleVisibilityChange)
-    document.addEventListener('fullscreenchange', handleFullscreenChange)
-    return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityChange)
-      document.removeEventListener('fullscreenchange', handleFullscreenChange)
-    }
-  }, [session, navigate])
+  }, [session, proctor.proctorReady, submitToBackend])
 
   async function handleSelectOption(questionId, optionId) {
     setAnswers((prev) => ({ ...prev, [questionId]: optionId }))
@@ -270,6 +224,76 @@ export default function BaselineMcqAssessment() {
     )
   }
 
+  if (!proctor.proctorReady) {
+    return (
+      <div className="assessment-shell">
+        <AssessmentTopbar />
+        <div className="assessment-body">
+          <div
+            className="cc-card"
+            style={{ padding: 32, maxWidth: 640, margin: '32px auto' }}
+          >
+            <StatusBadge tone="blue">PROCTORED ASSESSMENT</StatusBadge>
+            <h1 className="portal-title" style={{ marginTop: 12 }}>
+              Baseline MCQ Assessment ({session.careerName})
+            </h1>
+            <p className="portal-subtitle" style={{ marginTop: 8 }}>
+              To prevent switching tabs or glancing at other apps, this
+              assessment requires:
+            </p>
+            <ul
+              style={{
+                marginTop: 14,
+                paddingLeft: 20,
+                color: 'var(--cc-text)',
+                fontSize: 14,
+                lineHeight: '24px',
+              }}
+            >
+              <li>
+                <strong>Entire Screen Share:</strong> Select{' '}
+                <em>Entire Screen</em> when prompted (snapshots are logged if a
+                violation occurs).
+              </li>
+              <li>
+                <strong>Fullscreen Mode:</strong> Browser tabs and taskbar stay
+                hidden.
+              </li>
+              <li>
+                <strong>3-Strike Limit:</strong> Exiting fullscreen, switching
+                tabs, or clicking outside the browser logs a strike and
+                auto-submits at {proctor.maxStrikes} strikes.
+              </li>
+            </ul>
+
+            {proctor.proctorError && (
+              <p className="error" role="alert" style={{ marginTop: 14 }}>
+                {proctor.proctorError}
+              </p>
+            )}
+
+            <div style={{ display: 'flex', gap: 12, marginTop: 22 }}>
+              <button
+                type="button"
+                className="cc-btn cc-btn--outline"
+                onClick={() => navigate('/')}
+              >
+                Back to Dashboard
+              </button>
+              <button
+                type="button"
+                className="cc-btn cc-btn--navy"
+                onClick={proctor.startProctoring}
+              >
+                Share Entire Screen &amp; Enter Fullscreen
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   const questions = session.questions
   const totalQuestions = questions.length
   const questionNumber = currentIndex + 1
@@ -282,8 +306,54 @@ export default function BaselineMcqAssessment() {
     <div className="assessment-shell">
       <AssessmentTopbar />
 
+      {proctor.lockedReason && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1000,
+            background: 'rgba(15, 23, 42, 0.92)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 24,
+          }}
+        >
+          <div
+            className="cc-card"
+            style={{ padding: 32, maxWidth: 480, textAlign: 'center' }}
+          >
+            <StatusBadge tone="amber">
+              PROCTORING LOCK ({proctor.strikeCount}/{proctor.maxStrikes})
+            </StatusBadge>
+            <h2 className="cc-section-title" style={{ marginTop: 12 }}>
+              Assessment Paused
+            </h2>
+            <p className="portal-subtitle" style={{ marginTop: 8 }}>
+              {proctor.lockedReason}
+            </p>
+            {proctor.proctorError && (
+              <p className="error" role="alert" style={{ marginTop: 10 }}>
+                {proctor.proctorError}
+              </p>
+            )}
+            <button
+              type="button"
+              className="cc-btn cc-btn--navy"
+              style={{ marginTop: 20 }}
+              onClick={proctor.startProctoring}
+            >
+              Return to Fullscreen &amp; Resume
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="assessment-body">
-        {proctorWarning && (
+        {proctor.warningMessage && (
           <div
             className="cc-card"
             role="alert"
@@ -296,7 +366,7 @@ export default function BaselineMcqAssessment() {
               fontWeight: 500,
             }}
           >
-            {proctorWarning}
+            {proctor.warningMessage}
           </div>
         )}
 
@@ -314,7 +384,7 @@ export default function BaselineMcqAssessment() {
             </h1>
             <p className="portal-subtitle portal-subtitle--lg">
               Answer the questions below to evaluate your current skill level.
-              Strikes: {strikeCount}/{session.maxStrikes}
+              Strikes: {proctor.strikeCount}/{proctor.maxStrikes}
             </p>
           </div>
 

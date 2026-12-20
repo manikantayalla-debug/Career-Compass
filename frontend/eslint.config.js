@@ -18,6 +18,7 @@ export default [
             globals: {
                 window: 'readonly',
                 document: 'readonly',
+                navigator: 'readonly',
                 localStorage: 'readonly',
                 fetch: 'readonly',
                 console: 'readonly',
