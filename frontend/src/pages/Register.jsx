@@ -47,7 +47,9 @@ export default function Register() {
         setError(firstFieldError || data.message || 'Registration failed')
         return
       }
-      navigate('/login')
+      localStorage.setItem('cc_token', data.accessToken)
+      localStorage.setItem('cc_user', JSON.stringify(data.user))
+      navigate('/career-selection')
     } catch {
       setError('Unable to reach server. Please try again.')
     } finally {
