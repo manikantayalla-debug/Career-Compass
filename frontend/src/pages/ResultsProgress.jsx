@@ -67,9 +67,7 @@ export default function ResultsProgress() {
             marginBottom: 18,
           }}
         >
-          <h2 style={{ fontSize: 18, fontWeight: 600 }}>
-            Topic-Wise Progress
-          </h2>
+          <h2 style={{ fontSize: 18, fontWeight: 600 }}>Topic-Wise Progress</h2>
           <Link to="/reassessment" className="cc-btn cc-btn--outline">
             Take Reassessment
           </Link>

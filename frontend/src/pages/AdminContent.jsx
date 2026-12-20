@@ -5,12 +5,13 @@ import StatusBadge from '../components/StatusBadge.jsx'
 
 export default function AdminContent() {
   const [careers, setCareers] = useState([])
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(() =>
+    Boolean(localStorage.getItem('cc_token'))
+  )
 
   useEffect(() => {
     const token = localStorage.getItem('cc_token')
     if (!token) {
-      setLoading(false)
       return
     }
     let cancelled = false

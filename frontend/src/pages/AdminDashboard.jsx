@@ -109,7 +109,9 @@ export default function AdminDashboard() {
                 <div style={{ fontWeight: 600, fontSize: 14 }}>
                   {row.student}
                 </div>
-                <div style={{ fontSize: 12, color: '#64748b' }}>{row.track}</div>
+                <div style={{ fontSize: 12, color: '#64748b' }}>
+                  {row.track}
+                </div>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <span style={{ fontWeight: 600, fontSize: 14 }}>
