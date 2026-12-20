@@ -32,6 +32,7 @@ const TOPIC_ICONS = {
 export default function Dashboard({ data = studentDashboardData }) {
   const navigate = useNavigate()
   const [selection, setSelection] = useState(null)
+  const [assessmentSummary, setAssessmentSummary] = useState(null)
 
   const storedUser = (() => {
     try {
@@ -49,23 +50,35 @@ export default function Dashboard({ data = studentDashboardData }) {
     }
 
     let cancelled = false
-    fetch('/api/careers/selection', {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then(async (res) => {
-        if (res.status === 401) {
+    const headers = { Authorization: `Bearer ${token}` }
+    Promise.all([
+      fetch('/api/careers/selection', { headers }),
+      fetch('/api/assessments/latest', { headers }),
+    ])
+      .then(async ([selectionRes, assessmentRes]) => {
+        if (selectionRes.status === 401 || assessmentRes.status === 401) {
           localStorage.removeItem('cc_token')
           localStorage.removeItem('cc_user')
+          localStorage.removeItem('cc_onboarding_complete')
           navigate('/login', { replace: true })
           return
         }
-        if (!res.ok) return
-        const payload = await res.json()
-        if (!cancelled) {
-          if (!payload.onboardingComplete) {
-            navigate('/career-selection', { replace: true })
-          } else {
+        if (selectionRes.ok) {
+          const payload = await selectionRes.json()
+          if (!cancelled) {
+            if (!payload.onboardingComplete) {
+              localStorage.setItem('cc_onboarding_complete', 'false')
+              navigate('/career-selection', { replace: true })
+              return
+            }
+            localStorage.setItem('cc_onboarding_complete', 'true')
             setSelection(payload)
+          }
+        }
+        if (assessmentRes.ok) {
+          const summary = await assessmentRes.json()
+          if (!cancelled) {
+            setAssessmentSummary(summary)
           }
         }
       })
@@ -80,6 +93,31 @@ export default function Dashboard({ data = studentDashboardData }) {
   const stats = data.stats.map((stat) => {
     if (stat.id === 'selected-career' && selection?.careerName) {
       return { ...stat, value: selection.careerName }
+    }
+    if (stat.id === 'assessment-status' && assessmentSummary) {
+      if (!assessmentSummary.hasAssessment) {
+        return {
+          ...stat,
+          value: 'Not Started',
+          caption: 'Take your baseline assessment',
+        }
+      }
+      if (assessmentSummary.status === 'IN_PROGRESS') {
+        return {
+          ...stat,
+          value: 'In Progress',
+          caption: 'Resume your baseline assessment',
+        }
+      }
+      const scoreLabel =
+        assessmentSummary.mcqScore != null
+          ? `MCQ Score: ${assessmentSummary.mcqScore}%`
+          : 'Skill assessment submitted'
+      return {
+        ...stat,
+        value: 'Completed',
+        caption: scoreLabel,
+      }
     }
     if (
       stat.id === 'skills-to-improve' &&
