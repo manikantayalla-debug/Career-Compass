@@ -37,7 +37,9 @@ export default function Register() {
     e.preventDefault()
     const trimmedName = form.name.trim()
     if (!/^[A-Za-z]+(?:\s+[A-Za-z]+)*$/.test(trimmedName)) {
-      setError('Full name must contain only alphabetic letters (no numbers or special characters)')
+      setError(
+        'Full name must contain only alphabetic letters (no numbers or special characters)'
+      )
       return
     }
     if (form.password !== form.confirm) {
