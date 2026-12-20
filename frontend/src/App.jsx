@@ -11,6 +11,28 @@ function ProtectedRoute({ children }) {
   return token ? children : <Navigate to="/login" replace />
 }
 
+function RequireOnboarding({ children }) {
+  const token = localStorage.getItem('cc_token')
+  if (!token) {
+    return <Navigate to="/login" replace />
+  }
+  const onboardingComplete =
+    localStorage.getItem('cc_onboarding_complete') === 'true'
+  if (!onboardingComplete) {
+    return (
+      <Navigate
+        to="/career-selection"
+        replace
+        state={{
+          onboardingNotice:
+            'Please complete your Career & Technology Selection first before accessing other pages.',
+        }}
+      />
+    )
+  }
+  return children
+}
+
 // One line per page: the URL on the left, the page to show on the right
 export default function App() {
   return (
@@ -18,9 +40,9 @@ export default function App() {
       <Route
         path="/"
         element={
-          <ProtectedRoute>
+          <RequireOnboarding>
             <Dashboard />
-          </ProtectedRoute>
+          </RequireOnboarding>
         }
       />
       <Route path="/login" element={<Login />} />
@@ -37,17 +59,17 @@ export default function App() {
       <Route
         path="/assessment/mcq"
         element={
-          <ProtectedRoute>
+          <RequireOnboarding>
             <BaselineMcqAssessment />
-          </ProtectedRoute>
+          </RequireOnboarding>
         }
       />
       <Route
         path="/assessment/coding"
         element={
-          <ProtectedRoute>
+          <RequireOnboarding>
             <CodingAssessment />
-          </ProtectedRoute>
+          </RequireOnboarding>
         }
       />
       <Route path="*" element={<Navigate to="/" replace />} />
