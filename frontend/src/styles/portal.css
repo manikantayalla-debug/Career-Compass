@@ -562,43 +562,6 @@
   padding: 22px;
 }
 
-.cc-btn--lg {
-  height: 48px;
-  padding: 0 24px;
-  font-size: 14px;
-}
-
-.cc-btn--sm {
-  height: 36px;
-  padding: 0 16px;
-  font-size: 13px;
-}
-
-.cc-btn--blue {
-  background: var(--cc-blue);
-  color: #ffffff;
-}
-
-.cc-btn--blue:hover {
-  background: var(--cc-blue-hover);
-}
-
-.cc-btn--outline {
-  background: var(--cc-surface);
-  border-color: var(--cc-border);
-  color: var(--cc-text);
-}
-
-.cc-btn--outline:hover {
-  background: var(--cc-bg);
-}
-
-.cc-btn--disabled {
-  background: var(--cc-pill-grey-bg-2);
-  color: var(--cc-muted);
-  cursor: not-allowed;
-}
-
 .cc-badge--grey {
   background: var(--cc-pill-grey-bg);
   color: var(--cc-muted);
@@ -1040,6 +1003,43 @@
 
 .cc-btn--navy:hover {
   background: #172552;
+}
+
+.cc-btn--lg {
+  height: 48px;
+  padding: 0 24px;
+  font-size: 14px;
+}
+
+.cc-btn--sm {
+  height: 36px;
+  padding: 0 16px;
+  font-size: 13px;
+}
+
+.cc-btn--blue {
+  background: var(--cc-blue);
+  color: #ffffff;
+}
+
+.cc-btn--blue:hover {
+  background: var(--cc-blue-hover);
+}
+
+.cc-btn--outline {
+  background: var(--cc-surface);
+  border: 1px solid var(--cc-border);
+  color: var(--cc-text);
+}
+
+.cc-btn--outline:hover {
+  background: var(--cc-bg);
+}
+
+.cc-btn--disabled {
+  background: var(--cc-pill-grey-bg-2);
+  color: var(--cc-muted);
+  cursor: not-allowed;
 }
 
 /* ===== Learning Journey Stepper (Student Dashboard) ===== */
