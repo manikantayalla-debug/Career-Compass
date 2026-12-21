@@ -6,6 +6,7 @@ import compassIcon from '../assets/icons/compass.svg'
 import dashboardIcon from '../assets/icons/dashboard.svg'
 import dashboardActiveIcon from '../assets/icons/dashboard-active.svg'
 import careerIcon from '../assets/icons/career.svg'
+import careerActiveIcon from '../assets/icons/career-active.svg'
 import assessmentIcon from '../assets/icons/assessment.svg'
 import assessmentActiveIcon from '../assets/icons/assessment-active.svg'
 import gapIcon from '../assets/icons/gap.svg'
@@ -28,7 +29,7 @@ const STUDENT_NAV = [
     to: '/career-selection',
     label: 'My Career',
     icon: careerIcon,
-    activeIcon: careerIcon,
+    activeIcon: careerActiveIcon,
   },
   {
     to: '/assessment/mcq',

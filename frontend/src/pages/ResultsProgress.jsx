@@ -3,7 +3,6 @@ import PortalLayout from '../components/PortalLayout.jsx'
 import PortalHeader from '../components/PortalHeader.jsx'
 import StatCard from '../components/StatCard.jsx'
 import ProgressBar from '../components/ProgressBar.jsx'
-import Roadmap from '../components/Roadmap.jsx'
 import { studentDashboardData } from '../data/mockData.js'
 
 const TOPIC_RESULTS = [
@@ -14,12 +13,28 @@ const TOPIC_RESULTS = [
 ]
 
 export default function ResultsProgress() {
+  const storedUser = (() => {
+    try {
+      return JSON.parse(localStorage.getItem('cc_user') || 'null')
+    } catch {
+      return null
+    }
+  })()
+  const studentName = storedUser?.fullName || studentDashboardData.studentName
+
   return (
     <PortalLayout portal="student" variant="compact">
       <PortalHeader
         barTitle="Results & Progress"
         title="Results & Progress"
         subtitle="Track your assessment scores, topic mastery, and overall career readiness."
+        rightType="avatar"
+        profile={{
+          name: studentName,
+          email: storedUser?.email || 'student@careercompass.edu',
+          career: studentDashboardData.stats[0].value,
+        }}
+        largeSubtitle
       />
 
       <section className="cc-grid-4">
@@ -50,10 +65,6 @@ export default function ResultsProgress() {
           isMediumValue
           tall
         />
-      </section>
-
-      <section style={{ marginTop: 20 }}>
-        <Roadmap steps={studentDashboardData.roadmap} />
       </section>
 
       <section className="cc-card" style={{ padding: 24, marginTop: 20 }}>
