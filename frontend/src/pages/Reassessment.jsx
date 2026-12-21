@@ -3,14 +3,31 @@ import PortalLayout from '../components/PortalLayout.jsx'
 import PortalHeader from '../components/PortalHeader.jsx'
 import StatCard from '../components/StatCard.jsx'
 import StatusBadge from '../components/StatusBadge.jsx'
+import { studentDashboardData } from '../data/mockData.js'
 
 export default function Reassessment() {
+  const storedUser = (() => {
+    try {
+      return JSON.parse(localStorage.getItem('cc_user') || 'null')
+    } catch {
+      return null
+    }
+  })()
+  const studentName = storedUser?.fullName || studentDashboardData.studentName
+
   return (
     <PortalLayout portal="student" variant="compact">
       <PortalHeader
         barTitle="Reassessment"
         title="Reassessment"
         subtitle="Retake the skill assessment after completing your practice modules to measure improvement."
+        rightType="avatar"
+        profile={{
+          name: studentName,
+          email: storedUser?.email || 'student@careercompass.edu',
+          career: studentDashboardData.stats[0].value,
+        }}
+        largeSubtitle
       />
 
       <section className="cc-grid-4">

@@ -66,6 +66,14 @@ export default function SkillGap() {
     }
   }, [navigate])
 
+  const storedUser = (() => {
+    try {
+      return JSON.parse(localStorage.getItem('cc_user') || 'null')
+    } catch {
+      return null
+    }
+  })()
+  const studentName = storedUser?.fullName || studentDashboardData.studentName
   const careerName =
     selection?.careerName || studentDashboardData.stats[0].value
 
@@ -75,6 +83,13 @@ export default function SkillGap() {
         barTitle="Skill Gap Analysis"
         title="Skill Gap Analysis"
         subtitle={`Comparing your current proficiency against ${careerName} expectations.`}
+        rightType="avatar"
+        profile={{
+          name: studentName,
+          email: storedUser?.email || 'student@careercompass.edu',
+          career: selection?.careerName || 'Not selected',
+        }}
+        largeSubtitle
       />
 
       <section className="cc-grid-4">

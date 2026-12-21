@@ -27,6 +27,15 @@ export default function LearningPractice() {
     return true
   })
 
+  const storedUser = (() => {
+    try {
+      return JSON.parse(localStorage.getItem('cc_user') || 'null')
+    } catch {
+      return null
+    }
+  })()
+  const studentName = storedUser?.fullName || studentDashboardData.studentName
+
   function toggleModule(id) {
     setModules((prev) =>
       prev.map((m) => (m.id === id ? { ...m, completed: !m.completed } : m))
@@ -39,6 +48,13 @@ export default function LearningPractice() {
         barTitle="Learning & Practice"
         title="Learning & Practice"
         subtitle="Complete targeted modules to close your identified skill gaps."
+        rightType="avatar"
+        profile={{
+          name: studentName,
+          email: storedUser?.email || 'student@careercompass.edu',
+          career: studentDashboardData.stats[0].value,
+        }}
+        largeSubtitle
       />
 
       <section className="cc-card" style={{ padding: 20, marginBottom: 20 }}>
