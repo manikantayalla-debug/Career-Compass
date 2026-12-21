@@ -12,12 +12,13 @@ public record LatestAssessmentSummaryResponse(
         AssessmentType assessmentType,
         AssessmentStatus status,
         BigDecimal mcqScore,
+        BigDecimal codingScore,
         BigDecimal totalScore,
         int strikeCount,
         Instant startedAt,
         Instant completedAt) {
 
     public static LatestAssessmentSummaryResponse none() {
-        return new LatestAssessmentSummaryResponse(false, null, null, null, null, null, 0, null, null);
+        return new LatestAssessmentSummaryResponse(false, null, null, null, null, null, null, 0, null, null);
     }
 }

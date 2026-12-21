@@ -7,6 +7,7 @@ import com.careercompass.assessment.dto.LogViolationRequest;
 import com.careercompass.assessment.dto.McqQuestionDto;
 import com.careercompass.assessment.dto.SaveAnswerRequest;
 import com.careercompass.assessment.dto.SubmitAssessmentRequest;
+import com.careercompass.assessment.dto.TechnologyBreakdownDto;
 import com.careercompass.assessment.dto.ViolationResponse;
 import com.careercompass.career.Topic;
 import com.careercompass.career.UserCareerProfile;
@@ -19,8 +20,11 @@ import com.careercompass.user.UserRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.Deque;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -96,17 +100,11 @@ public class AssessmentService {
                 unseen.add(q);
             }
         }
-        Collections.shuffle(unseen);
-        Collections.shuffle(seen);
 
         List<McqQuestion> selected = new ArrayList<>(MAX_BASELINE_MCQS);
-        for (McqQuestion q : unseen) {
-            if (selected.size() >= MAX_BASELINE_MCQS) break;
-            selected.add(q);
-        }
-        for (McqQuestion q : seen) {
-            if (selected.size() >= MAX_BASELINE_MCQS) break;
-            selected.add(q);
+        pickBalancedRoundRobin(unseen, selected, MAX_BASELINE_MCQS);
+        if (selected.size() < MAX_BASELINE_MCQS) {
+            pickBalancedRoundRobin(seen, selected, MAX_BASELINE_MCQS);
         }
 
         Instant now = Instant.now();
@@ -134,6 +132,61 @@ public class AssessmentService {
         assessmentQuestionRepository.saveAll(assigned);
 
         return buildSessionResponse(assessment);
+    }
+
+    private void pickBalancedRoundRobin(List<McqQuestion> source, List<McqQuestion> target, int limit) {
+        if (source.isEmpty() || target.size() >= limit) {
+            return;
+        }
+        List<McqQuestion> shuffled = new ArrayList<>(source);
+        Collections.shuffle(shuffled);
+
+        // Group by technology, interleaving EASY/MEDIUM/HARD within each technology
+        Map<Long, Deque<McqQuestion>> byTech = new LinkedHashMap<>();
+        shuffled.sort(Comparator.comparing(q -> q.getDifficulty().ordinal()));
+        for (McqQuestion q : shuffled) {
+            Long techId = q.getTopic().getSkill().getTechnology().getTechnologyId();
+            byTech.computeIfAbsent(techId, k -> new ArrayDeque<>()).add(q);
+        }
+        for (Deque<McqQuestion> queue : byTech.values()) {
+            List<McqQuestion> ordered = interleaveDifficulties(new ArrayList<>(queue));
+            queue.clear();
+            queue.addAll(ordered);
+        }
+
+        boolean added;
+        do {
+            added = false;
+            for (Deque<McqQuestion> queue : byTech.values()) {
+                if (target.size() >= limit) {
+                    return;
+                }
+                if (!queue.isEmpty()) {
+                    target.add(queue.pollFirst());
+                    added = true;
+                }
+            }
+        } while (added);
+    }
+
+    private List<McqQuestion> interleaveDifficulties(List<McqQuestion> techQuestions) {
+        Deque<McqQuestion> easy = new ArrayDeque<>();
+        Deque<McqQuestion> medium = new ArrayDeque<>();
+        Deque<McqQuestion> hard = new ArrayDeque<>();
+        for (McqQuestion q : techQuestions) {
+            switch (q.getDifficulty()) {
+                case EASY -> easy.add(q);
+                case MEDIUM -> medium.add(q);
+                case HARD -> hard.add(q);
+            }
+        }
+        List<McqQuestion> result = new ArrayList<>(techQuestions.size());
+        while (!easy.isEmpty() || !medium.isEmpty() || !hard.isEmpty()) {
+            if (!easy.isEmpty()) result.add(easy.pollFirst());
+            if (!medium.isEmpty()) result.add(medium.pollFirst());
+            if (!hard.isEmpty()) result.add(hard.pollFirst());
+        }
+        return result;
     }
 
     @Transactional
@@ -199,6 +252,15 @@ public class AssessmentService {
     }
 
     @Transactional(readOnly = true)
+    public AssessmentResultResponse getResult(UUID userId, UUID assessmentId) {
+        Assessment assessment = findOwnedAssessment(userId, assessmentId);
+        if (assessment.getStatus() == AssessmentStatus.IN_PROGRESS) {
+            throw new IllegalArgumentException("Assessment has not been submitted yet");
+        }
+        return buildResultResponse(assessment);
+    }
+
+    @Transactional(readOnly = true)
     public LatestAssessmentSummaryResponse getLatestSummary(UUID userId) {
         return assessmentRepository
                 .findFirstByUser_UserIdOrderByStartedAtDesc(userId)
@@ -208,6 +270,7 @@ public class AssessmentService {
                         a.getAssessmentType(),
                         a.getStatus(),
                         a.getMcqScore(),
+                        a.getCodingScore(),
                         a.getTotalScore(),
                         a.getStrikeCount(),
                         a.getStartedAt(),
@@ -268,7 +331,6 @@ public class AssessmentService {
 
         int totalPoints = 0;
         int earnedPoints = 0;
-        int correctCount = 0;
         for (AssessmentQuestion aq : assigned) {
             McqQuestion q = aq.getMcqQuestion();
             int pts = q.getPoints() != null ? q.getPoints() : 1;
@@ -276,7 +338,6 @@ public class AssessmentService {
             McqResponse resp = responseByQuestionId.get(q.getQuestionId());
             if (resp != null && resp.isCorrect()) {
                 earnedPoints += pts;
-                correctCount++;
             }
         }
 
@@ -292,41 +353,57 @@ public class AssessmentService {
         assessment.setCompletedAt(Instant.now());
         assessmentRepository.save(assessment);
 
-        return new AssessmentResultResponse(
-                assessment.getAssessmentId(),
-                assessment.getAssessmentType(),
-                assessment.getStatus(),
-                assigned.size(),
-                responses.size(),
-                correctCount,
-                earnedPoints,
-                totalPoints,
-                assessment.getMcqScore(),
-                assessment.getTotalScore(),
-                assessment.getStrikeCount(),
-                assessment.getCompletedAt());
+        return buildResultResponse(assessment, assigned, responses);
     }
 
     private AssessmentResultResponse buildResultResponse(Assessment assessment) {
         List<AssessmentQuestion> assigned =
                 assessmentQuestionRepository.findMcqQuestionsByAssessmentId(assessment.getAssessmentId());
         List<McqResponse> responses = mcqResponseRepository.findByAssessment_AssessmentId(assessment.getAssessmentId());
+        return buildResultResponse(assessment, assigned, responses);
+    }
+
+    private AssessmentResultResponse buildResultResponse(
+            Assessment assessment, List<AssessmentQuestion> assigned, List<McqResponse> responses) {
+        Map<Long, McqResponse> responseByQuestionId = new LinkedHashMap<>();
+        for (McqResponse r : responses) {
+            responseByQuestionId.put(r.getQuestion().getQuestionId(), r);
+        }
 
         int totalPoints = 0;
         int earnedPoints = 0;
         int correctCount = 0;
+        Map<String, int[]> techStats = new LinkedHashMap<>();
+
         for (AssessmentQuestion aq : assigned) {
-            totalPoints += aq.getMcqQuestion().getPoints() != null
-                    ? aq.getMcqQuestion().getPoints()
-                    : 1;
-        }
-        for (McqResponse r : responses) {
-            if (r.isCorrect()) {
+            McqQuestion q = aq.getMcqQuestion();
+            int pts = q.getPoints() != null ? q.getPoints() : 1;
+            totalPoints += pts;
+
+            String techName = q.getTopic().getSkill().getTechnology().getTechnologyName();
+            int[] counts = techStats.computeIfAbsent(techName, k -> new int[2]);
+            counts[1]++;
+
+            McqResponse resp = responseByQuestionId.get(q.getQuestionId());
+            if (resp != null && resp.isCorrect()) {
                 correctCount++;
-                earnedPoints +=
-                        r.getQuestion().getPoints() != null ? r.getQuestion().getPoints() : 1;
+                earnedPoints += pts;
+                counts[0]++;
             }
         }
+
+        List<TechnologyBreakdownDto> breakdown = techStats.entrySet().stream()
+                .map(entry -> {
+                    int correct = entry.getValue()[0];
+                    int total = entry.getValue()[1];
+                    BigDecimal pct = total > 0
+                            ? BigDecimal.valueOf(correct)
+                                    .multiply(BigDecimal.valueOf(100))
+                                    .divide(BigDecimal.valueOf(total), 2, RoundingMode.HALF_UP)
+                            : BigDecimal.ZERO;
+                    return new TechnologyBreakdownDto(entry.getKey(), correct, total, pct);
+                })
+                .toList();
 
         return new AssessmentResultResponse(
                 assessment.getAssessmentId(),
@@ -340,7 +417,8 @@ public class AssessmentService {
                 assessment.getMcqScore(),
                 assessment.getTotalScore(),
                 assessment.getStrikeCount(),
-                assessment.getCompletedAt());
+                assessment.getCompletedAt(),
+                breakdown);
     }
 
     private AssessmentSessionResponse buildSessionResponse(Assessment assessment) {
