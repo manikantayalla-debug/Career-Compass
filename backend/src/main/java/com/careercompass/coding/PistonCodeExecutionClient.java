@@ -5,9 +5,11 @@ import java.util.List;
 import java.util.Locale;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 
 @Component
 public class PistonCodeExecutionClient implements CodeExecutionClient {
@@ -17,18 +19,17 @@ public class PistonCodeExecutionClient implements CodeExecutionClient {
 
     public PistonCodeExecutionClient(@Value("${app.piston.url:http://localhost:2000}") String pistonUrl) {
         this.pistonUrl = pistonUrl;
-        this.restClient = RestClient.builder().baseUrl(pistonUrl).build();
+        this.restClient = RestClient.builder()
+                .requestFactory(new SimpleClientHttpRequestFactory())
+                .baseUrl(pistonUrl)
+                .build();
     }
 
     @Override
     public ExecutionOutcome execute(String language, String code, String stdin, int timeLimitMs) {
         LanguageSpec spec = resolveLanguage(language);
         PistonExecuteRequest payload = new PistonExecuteRequest(
-                spec.pistonLanguage(),
-                "*",
-                List.of(new PistonFile(spec.fileName(), code)),
-                stdin != null ? stdin : "",
-                Math.max(1000, timeLimitMs));
+                spec.pistonLanguage(), "*", List.of(new PistonFile(spec.fileName(), code)), stdin != null ? stdin : "");
 
         try {
             PistonExecuteResponse response = restClient
@@ -58,11 +59,12 @@ public class PistonCodeExecutionClient implements CodeExecutionClient {
             PistonStage run = response.run();
             String status = run.code() == 0 ? "ACCEPTED" : "RUNTIME_ERROR";
             return new ExecutionOutcome(status, safeString(run.stdout()), safeString(run.stderr()), run.code());
+        } catch (RestClientResponseException ex) {
+            throw new IllegalArgumentException(
+                    "Piston rejected execution (" + ex.getStatusCode() + "): " + ex.getResponseBodyAsString());
         } catch (RestClientException ex) {
             throw new SandboxUnavailableException(
-                    "Code execution sandbox (Piston) is unavailable at "
-                            + pistonUrl
-                            + ". Make sure Docker Piston is running.",
+                    "Code execution sandbox (Piston) is unavailable at " + pistonUrl + " (" + ex.getMessage() + ")",
                     ex);
         }
     }
@@ -84,12 +86,11 @@ public class PistonCodeExecutionClient implements CodeExecutionClient {
 
     private record LanguageSpec(String pistonLanguage, String fileName) {}
 
-    private record PistonFile(String name, String content) {}
+    record PistonFile(String name, String content) {}
 
-    private record PistonExecuteRequest(
-            String language, String version, List<PistonFile> files, String stdin, int run_timeout) {}
+    record PistonExecuteRequest(String language, String version, List<PistonFile> files, String stdin) {}
 
-    private record PistonStage(String stdout, String stderr, String output, int code) {}
+    record PistonStage(String stdout, String stderr, String output, int code) {}
 
-    private record PistonExecuteResponse(PistonStage compile, PistonStage run) {}
+    record PistonExecuteResponse(PistonStage compile, PistonStage run) {}
 }

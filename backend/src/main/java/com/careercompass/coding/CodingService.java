@@ -76,6 +76,15 @@ public class CodingService {
                                     tc.getTestCaseId(), tc.getInputData(), tc.getExpectedOutput()))
                             .toList();
 
+            Map<String, String> visibleStarterCode = new LinkedHashMap<>();
+            if (q.getStarterCode() != null) {
+                q.getStarterCode().forEach((key, value) -> {
+                    if (!key.startsWith("__driver_")) {
+                        visibleStarterCode.put(key, value);
+                    }
+                });
+            }
+
             dtos.add(new CodingProblemDto(
                     q.getCodingId(),
                     i + 1,
@@ -87,7 +96,7 @@ public class CodingService {
                     q.getInputFormat(),
                     q.getOutputFormat(),
                     q.getConstraints(),
-                    q.getStarterCode() != null ? q.getStarterCode() : Map.of(),
+                    visibleStarterCode,
                     q.getTimeLimitMs() != null ? q.getTimeLimitMs() : 2000,
                     q.getMemoryLimitMb() != null ? q.getMemoryLimitMb() : 256,
                     q.getPoints() != null ? q.getPoints() : 10,
@@ -300,6 +309,7 @@ public class CodingService {
         }
 
         int timeLimitMs = problem.getTimeLimitMs() != null ? problem.getTimeLimitMs() : 2000;
+        String executableCode = buildExecutableCode(problem, request.language(), request.code());
         List<TestCaseRunResultDto> results = new ArrayList<>(cases.size());
         int passedCount = 0;
         String overallStatus = "ACCEPTED";
@@ -309,7 +319,7 @@ public class CodingService {
         for (int i = 0; i < cases.size(); i++) {
             TestCase tc = cases.get(i);
             CodeExecutionClient.ExecutionOutcome outcome =
-                    codeExecutionClient.execute(request.language(), request.code(), tc.getInputData(), timeLimitMs);
+                    codeExecutionClient.execute(request.language(), executableCode, tc.getInputData(), timeLimitMs);
 
             String actual = outcome.stdout() != null ? outcome.stdout().trim() : "";
             String expected =
@@ -344,6 +354,18 @@ public class CodingService {
         }
 
         return new ExecutionSummary(overallStatus, passedCount, cases.size(), firstStdout, firstStderr, results);
+    }
+
+    private String buildExecutableCode(CodingQuestion problem, String language, String userCode) {
+        if (problem.getStarterCode() == null || language == null) {
+            return userCode;
+        }
+        String driverKey = "__driver_" + language.trim().toLowerCase(java.util.Locale.ROOT);
+        String driverTemplate = problem.getStarterCode().get(driverKey);
+        if (driverTemplate == null || !driverTemplate.contains("{{USER_CODE}}")) {
+            return userCode;
+        }
+        return driverTemplate.replace("{{USER_CODE}}", userCode);
     }
 
     private record ExecutionSummary(

@@ -184,4 +184,44 @@ class CodingServiceTest {
         assertFalse(result.results().get(0).hidden());
         verify(codingSubmissionRepository).save(any(CodingSubmission.class));
     }
+
+    @Test
+    void runSampleCases_wrapsLeetCodeDriverWhenPresent() {
+        UUID userId = UUID.randomUUID();
+        UUID assessmentId = UUID.randomUUID();
+        Assessment assessment = Assessment.builder().assessmentId(assessmentId).build();
+        CodingQuestion q = CodingQuestion.builder()
+                .codingId(1L)
+                .title("Even or Odd")
+                .starterCode(Map.of(
+                        "python", "def is_even(n):\n  return 'Even'\n",
+                        "__driver_python", "{{USER_CODE}}\nprint(is_even(int(input())))"))
+                .build();
+        TestCase sample = TestCase.builder()
+                .testCaseId(1L)
+                .inputData("4")
+                .expectedOutput("Even")
+                .hidden(false)
+                .build();
+
+        when(assessmentRepository.findByAssessmentIdAndUser_UserId(assessmentId, userId))
+                .thenReturn(Optional.of(assessment));
+        when(assessmentQuestionRepository.existsByAssessment_AssessmentIdAndCodingQuestionId(assessmentId, 1L))
+                .thenReturn(true);
+        when(codingQuestionRepository.findById(1L)).thenReturn(Optional.of(q));
+        when(testCaseRepository.findByCodingQuestion_CodingIdAndHiddenFalseOrderByTestCaseIdAsc(1L))
+                .thenReturn(List.of(sample));
+        when(codeExecutionClient.execute(
+                        org.mockito.ArgumentMatchers.eq("python"),
+                        org.mockito.ArgumentMatchers.contains("print(is_even(int(input())))"),
+                        org.mockito.ArgumentMatchers.eq("4"),
+                        anyInt()))
+                .thenReturn(new CodeExecutionClient.ExecutionOutcome("ACCEPTED", "Even", "", 0));
+
+        CodingExecutionResponse result = codingService.runSampleCases(
+                userId, assessmentId, new RunCodeRequest(1L, "python", "def is_even(n):\n  return 'Even'"));
+
+        assertEquals("ACCEPTED", result.executionStatus());
+        assertEquals(1, result.passedCount());
+    }
 }
