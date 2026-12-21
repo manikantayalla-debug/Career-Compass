@@ -36,7 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class AssessmentService {
 
     static final int MAX_BASELINE_MCQS = 20;
-    static final int DEFAULT_DURATION_MINUTES = 45;
+    static final int DEFAULT_DURATION_MINUTES = 20;
     static final int MAX_STRIKES = 3;
 
     private final AssessmentRepository assessmentRepository;

@@ -19,7 +19,7 @@ export default function BaselineMcqAssessment() {
   const [result, setResult] = useState(null)
   const [currentIndex, setCurrentIndex] = useState(0)
   const [answers, setAnswers] = useState({})
-  const [timeLeftMs, setTimeLeftMs] = useState(45 * 60 * 1000)
+  const [timeLeftMs, setTimeLeftMs] = useState(20 * 60 * 1000)
   const [loading, setLoading] = useState(true)
   const [wantsToStart, setWantsToStart] = useState(false)
   const [starting, setStarting] = useState(false)
@@ -339,7 +339,7 @@ export default function BaselineMcqAssessment() {
               Baseline MCQ Assessment{careerName ? ` (${careerName})` : ''}
             </h1>
             <p className="portal-subtitle" style={{ marginTop: 8 }}>
-              Review the assessment details below. Your 45-minute timer will
+              Review the assessment details below. Your 20-minute timer will
               only start after you proceed and enable proctoring.
             </p>
             <ul
@@ -356,7 +356,7 @@ export default function BaselineMcqAssessment() {
                 tailored to your selected technologies.
               </li>
               <li>
-                <strong>Duration:</strong> 45 minutes with automatic answer
+                <strong>Duration:</strong> 20 minutes with automatic answer
                 saving.
               </li>
               <li>
@@ -410,7 +410,7 @@ export default function BaselineMcqAssessment() {
               Baseline MCQ Assessment{careerName ? ` (${careerName})` : ''}
             </h1>
             <p className="portal-subtitle" style={{ marginTop: 8 }}>
-              Your 45-minute timer will only begin after you click Start below.
+              Your 20-minute timer will only begin after you click Start below.
               To prevent switching tabs or glancing at other apps, this
               assessment requires:
             </p>
