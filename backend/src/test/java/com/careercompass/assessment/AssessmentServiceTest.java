@@ -239,6 +239,8 @@ class AssessmentServiceTest {
         assertEquals(2, result.totalQuestions());
         assertEquals(1, result.correctCount());
         assertEquals(new BigDecimal("50.00"), result.mcqScore());
+        assertEquals(1, result.breakdown().size());
+        assertEquals("JavaScript", result.breakdown().get(0).technologyName());
         assertFalse(result.completedAt() == null);
     }
 }
