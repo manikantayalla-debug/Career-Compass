@@ -32,4 +32,23 @@ public interface AssessmentQuestionRepository extends JpaRepository<AssessmentQu
               and aq.mcqQuestion is not null
             """)
     List<Long> findPreviouslyAssignedMcqIdsByUserId(@Param("userId") UUID userId);
+
+    @Query(
+            """
+            select aq from AssessmentQuestion aq
+            where aq.assessment.assessmentId = :assessmentId
+              and aq.questionType = com.careercompass.assessment.QuestionType.CODING
+            order by aq.questionOrder asc
+            """)
+    List<AssessmentQuestion> findCodingQuestionsByAssessmentId(@Param("assessmentId") UUID assessmentId);
+
+    @Query(
+            """
+            select distinct aq.codingQuestionId from AssessmentQuestion aq
+            where aq.assessment.user.userId = :userId
+              and aq.codingQuestionId is not null
+            """)
+    List<Long> findPreviouslyAssignedCodingIdsByUserId(@Param("userId") UUID userId);
+
+    boolean existsByAssessment_AssessmentIdAndCodingQuestionId(UUID assessmentId, Long codingQuestionId);
 }

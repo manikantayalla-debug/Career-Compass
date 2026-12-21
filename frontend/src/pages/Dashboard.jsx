@@ -181,9 +181,12 @@ export default function Dashboard({ data = studentDashboardData }) {
         }
       }
       const scoreLabel =
-        assessmentSummary.mcqScore != null
-          ? `MCQ Score: ${assessmentSummary.mcqScore}%`
-          : 'Skill assessment submitted'
+        assessmentSummary.codingScore != null &&
+        Number(assessmentSummary.codingScore) > 0
+          ? `MCQ: ${assessmentSummary.mcqScore}% · Coding: ${assessmentSummary.codingScore}%`
+          : assessmentSummary.mcqScore != null
+            ? `MCQ Score: ${assessmentSummary.mcqScore}%`
+            : 'Skill assessment submitted'
       return {
         ...stat,
         value: 'Completed',

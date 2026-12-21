@@ -1,0 +1,378 @@
+package com.careercompass.coding;
+
+import com.careercompass.assessment.Assessment;
+import com.careercompass.assessment.AssessmentQuestion;
+import com.careercompass.assessment.AssessmentQuestionRepository;
+import com.careercompass.assessment.AssessmentRepository;
+import com.careercompass.assessment.QuestionStatus;
+import com.careercompass.assessment.QuestionType;
+import com.careercompass.career.UserTargetTechnology;
+import com.careercompass.career.UserTargetTechnologyRepository;
+import com.careercompass.coding.dto.CodingExecutionResponse;
+import com.careercompass.coding.dto.CodingProblemDto;
+import com.careercompass.coding.dto.CodingSessionResponse;
+import com.careercompass.coding.dto.RunCodeRequest;
+import com.careercompass.coding.dto.SampleTestCaseDto;
+import com.careercompass.coding.dto.TestCaseRunResultDto;
+import com.careercompass.common.exception.ResourceNotFoundException;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+public class CodingService {
+
+    static final int MAX_CODING_PROBLEMS = 2;
+    static final int MAX_STRIKES = 3;
+
+    private final AssessmentRepository assessmentRepository;
+    private final AssessmentQuestionRepository assessmentQuestionRepository;
+    private final CodingQuestionRepository codingQuestionRepository;
+    private final TestCaseRepository testCaseRepository;
+    private final CodingSubmissionRepository codingSubmissionRepository;
+    private final UserTargetTechnologyRepository userTargetTechnologyRepository;
+    private final CodeExecutionClient codeExecutionClient;
+
+    @Transactional
+    public CodingSessionResponse startOrResumeCoding(UUID userId) {
+        Assessment assessment = assessmentRepository
+                .findFirstByUser_UserIdOrderByStartedAtDesc(userId)
+                .orElseThrow(() -> new IllegalArgumentException("Please complete the Baseline MCQ Assessment first"));
+
+        List<AssessmentQuestion> existingAssigned =
+                assessmentQuestionRepository.findCodingQuestionsByAssessmentId(assessment.getAssessmentId());
+
+        List<CodingQuestion> problems;
+        if (!existingAssigned.isEmpty()) {
+            List<Long> ids = existingAssigned.stream()
+                    .map(AssessmentQuestion::getCodingQuestionId)
+                    .toList();
+            Map<Long, CodingQuestion> byId = new LinkedHashMap<>();
+            codingQuestionRepository.findAllById(ids).forEach(q -> byId.put(q.getCodingId(), q));
+            problems = ids.stream().map(byId::get).filter(q -> q != null).toList();
+        } else {
+            problems = assignCodingProblems(userId, assessment);
+        }
+
+        List<CodingProblemDto> dtos = new ArrayList<>(problems.size());
+        for (int i = 0; i < problems.size(); i++) {
+            CodingQuestion q = problems.get(i);
+            List<SampleTestCaseDto> samples =
+                    testCaseRepository
+                            .findByCodingQuestion_CodingIdAndHiddenFalseOrderByTestCaseIdAsc(q.getCodingId())
+                            .stream()
+                            .map(tc -> new SampleTestCaseDto(
+                                    tc.getTestCaseId(), tc.getInputData(), tc.getExpectedOutput()))
+                            .toList();
+
+            Map<String, String> visibleStarterCode = new LinkedHashMap<>();
+            if (q.getStarterCode() != null) {
+                q.getStarterCode().forEach((key, value) -> {
+                    if (!key.startsWith("__driver_")) {
+                        visibleStarterCode.put(key, value);
+                    }
+                });
+            }
+
+            dtos.add(new CodingProblemDto(
+                    q.getCodingId(),
+                    i + 1,
+                    q.getTopic().getSkill().getTechnology().getTechnologyName(),
+                    q.getTopic().getTopicName(),
+                    q.getTitle(),
+                    q.getDifficulty(),
+                    q.getProblemStatement(),
+                    q.getInputFormat(),
+                    q.getOutputFormat(),
+                    q.getConstraints(),
+                    visibleStarterCode,
+                    q.getTimeLimitMs() != null ? q.getTimeLimitMs() : 2000,
+                    q.getMemoryLimitMb() != null ? q.getMemoryLimitMb() : 256,
+                    q.getPoints() != null ? q.getPoints() : 10,
+                    samples));
+        }
+
+        return new CodingSessionResponse(
+                assessment.getAssessmentId(),
+                assessment.getCareer().getCareerName(),
+                assessment.getStrikeCount(),
+                MAX_STRIKES,
+                dtos);
+    }
+
+    @Transactional(readOnly = true)
+    public CodingExecutionResponse runSampleCases(UUID userId, UUID assessmentId, RunCodeRequest request) {
+        Assessment assessment = findOwnedAssessment(userId, assessmentId);
+        CodingQuestion problem = findAssignedProblem(assessment.getAssessmentId(), request.codingId());
+        List<TestCase> sampleCases = testCaseRepository.findByCodingQuestion_CodingIdAndHiddenFalseOrderByTestCaseIdAsc(
+                problem.getCodingId());
+        if (sampleCases.isEmpty()) {
+            sampleCases = testCaseRepository.findByCodingQuestion_CodingIdOrderByTestCaseIdAsc(problem.getCodingId());
+        }
+
+        ExecutionSummary summary = executeAgainstCases(problem, request, sampleCases);
+        return new CodingExecutionResponse(
+                problem.getCodingId(),
+                request.language(),
+                summary.overallStatus(),
+                summary.passedCount(),
+                summary.totalCount(),
+                BigDecimal.ZERO,
+                assessment.getCodingScore(),
+                assessment.getTotalScore(),
+                summary.results());
+    }
+
+    @Transactional
+    public CodingExecutionResponse submitCode(UUID userId, UUID assessmentId, RunCodeRequest request) {
+        Assessment assessment = findOwnedAssessment(userId, assessmentId);
+        CodingQuestion problem = findAssignedProblem(assessment.getAssessmentId(), request.codingId());
+        List<TestCase> allCases =
+                testCaseRepository.findByCodingQuestion_CodingIdOrderByTestCaseIdAsc(problem.getCodingId());
+
+        ExecutionSummary summary = executeAgainstCases(problem, request, allCases);
+
+        BigDecimal problemPercentage = summary.totalCount() > 0
+                ? BigDecimal.valueOf(summary.passedCount())
+                        .multiply(BigDecimal.valueOf(100))
+                        .divide(BigDecimal.valueOf(summary.totalCount()), 2, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO;
+
+        BigDecimal pointsAwarded = BigDecimal.valueOf(problem.getPoints() != null ? problem.getPoints() : 10)
+                .multiply(problemPercentage)
+                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+
+        codingSubmissionRepository.save(CodingSubmission.builder()
+                .assessment(assessment)
+                .codingQuestion(problem)
+                .submittedCode(request.code())
+                .language(request.language())
+                .testCasesPassed(summary.passedCount())
+                .totalTestCases(summary.totalCount())
+                .executionStatus(summary.overallStatus())
+                .stdout(summary.firstStdout())
+                .stderr(summary.firstStderr())
+                .scoreAwarded(pointsAwarded)
+                .build());
+
+        // Compute overall coding percentage across all assigned coding problems (best submission per problem)
+        List<AssessmentQuestion> assignedProblems =
+                assessmentQuestionRepository.findCodingQuestionsByAssessmentId(assessment.getAssessmentId());
+        List<CodingSubmission> submissions =
+                codingSubmissionRepository.findByAssessment_AssessmentIdOrderBySubmissionIdDesc(
+                        assessment.getAssessmentId());
+
+        Map<Long, BigDecimal> bestScoreByProblem = new LinkedHashMap<>();
+        for (CodingSubmission sub : submissions) {
+            Long cid = sub.getCodingQuestion().getCodingId();
+            bestScoreByProblem.merge(cid, sub.getScoreAwarded(), BigDecimal::max);
+        }
+
+        int totalMaxPoints = 0;
+        BigDecimal totalEarnedPoints = BigDecimal.ZERO;
+        for (AssessmentQuestion aq : assignedProblems) {
+            CodingQuestion cq =
+                    codingQuestionRepository.findById(aq.getCodingQuestionId()).orElse(null);
+            int maxPts = cq != null && cq.getPoints() != null ? cq.getPoints() : 10;
+            totalMaxPoints += maxPts;
+            totalEarnedPoints =
+                    totalEarnedPoints.add(bestScoreByProblem.getOrDefault(aq.getCodingQuestionId(), BigDecimal.ZERO));
+        }
+
+        BigDecimal codingPercentage = totalMaxPoints > 0
+                ? totalEarnedPoints
+                        .multiply(BigDecimal.valueOf(100))
+                        .divide(BigDecimal.valueOf(totalMaxPoints), 2, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO;
+
+        BigDecimal mcqScore = assessment.getMcqScore() != null ? assessment.getMcqScore() : BigDecimal.ZERO;
+        BigDecimal combinedTotal =
+                mcqScore.add(codingPercentage).divide(BigDecimal.valueOf(2), 2, RoundingMode.HALF_UP);
+
+        assessment.setCodingScore(codingPercentage);
+        assessment.setTotalScore(combinedTotal);
+        assessmentRepository.save(assessment);
+
+        List<TestCaseRunResultDto> sanitizedResults = summary.results().stream()
+                .map(r -> r.hidden()
+                        ? new TestCaseRunResultDto(
+                                r.caseNumber(),
+                                true,
+                                r.passed(),
+                                r.status(),
+                                "[Hidden]",
+                                "[Hidden]",
+                                r.passed() ? "[Matched]" : "[Mismatch]",
+                                r.stderr())
+                        : r)
+                .toList();
+
+        return new CodingExecutionResponse(
+                problem.getCodingId(),
+                request.language(),
+                summary.overallStatus(),
+                summary.passedCount(),
+                summary.totalCount(),
+                pointsAwarded,
+                assessment.getCodingScore(),
+                assessment.getTotalScore(),
+                sanitizedResults);
+    }
+
+    private List<CodingQuestion> assignCodingProblems(UUID userId, Assessment assessment) {
+        List<Long> techIds = userTargetTechnologyRepository.findByUserIdWithTechnology(userId).stream()
+                .map(UserTargetTechnology::getTechnology)
+                .map(t -> t.getTechnologyId())
+                .toList();
+
+        List<CodingQuestion> pool =
+                techIds.isEmpty() ? List.of() : codingQuestionRepository.findActiveByTechnologyIds(techIds);
+        if (pool.isEmpty()) {
+            pool = codingQuestionRepository.findAllActive();
+        }
+        if (pool.isEmpty()) {
+            throw new IllegalArgumentException("No coding questions are available yet");
+        }
+
+        Set<Long> previouslyAssigned =
+                new HashSet<>(assessmentQuestionRepository.findPreviouslyAssignedCodingIdsByUserId(userId));
+
+        List<CodingQuestion> unseen = new ArrayList<>();
+        List<CodingQuestion> seen = new ArrayList<>();
+        for (CodingQuestion q : pool) {
+            if (previouslyAssigned.contains(q.getCodingId())) {
+                seen.add(q);
+            } else {
+                unseen.add(q);
+            }
+        }
+        Collections.shuffle(unseen);
+        Collections.shuffle(seen);
+
+        List<CodingQuestion> selected = new ArrayList<>(MAX_CODING_PROBLEMS);
+        for (CodingQuestion q : unseen) {
+            if (selected.size() >= MAX_CODING_PROBLEMS) break;
+            selected.add(q);
+        }
+        for (CodingQuestion q : seen) {
+            if (selected.size() >= MAX_CODING_PROBLEMS) break;
+            selected.add(q);
+        }
+
+        int baseOrder = assessmentQuestionRepository
+                        .findMcqQuestionsByAssessmentId(assessment.getAssessmentId())
+                        .size()
+                + 1;
+        List<AssessmentQuestion> assigned = new ArrayList<>(selected.size());
+        for (int i = 0; i < selected.size(); i++) {
+            assigned.add(AssessmentQuestion.builder()
+                    .assessment(assessment)
+                    .questionType(QuestionType.CODING)
+                    .codingQuestionId(selected.get(i).getCodingId())
+                    .questionOrder(baseOrder + i)
+                    .status(QuestionStatus.UNANSWERED)
+                    .build());
+        }
+        assessmentQuestionRepository.saveAll(assigned);
+        return selected;
+    }
+
+    private Assessment findOwnedAssessment(UUID userId, UUID assessmentId) {
+        return assessmentRepository
+                .findByAssessmentIdAndUser_UserId(assessmentId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Assessment not found"));
+    }
+
+    private CodingQuestion findAssignedProblem(UUID assessmentId, Long codingId) {
+        if (!assessmentQuestionRepository.existsByAssessment_AssessmentIdAndCodingQuestionId(assessmentId, codingId)) {
+            throw new IllegalArgumentException("Coding question does not belong to this assessment");
+        }
+        return codingQuestionRepository
+                .findById(codingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Coding question not found"));
+    }
+
+    private ExecutionSummary executeAgainstCases(CodingQuestion problem, RunCodeRequest request, List<TestCase> cases) {
+        if (cases.isEmpty()) {
+            throw new IllegalArgumentException("No test cases configured for this problem");
+        }
+
+        int timeLimitMs = problem.getTimeLimitMs() != null ? problem.getTimeLimitMs() : 2000;
+        String executableCode = buildExecutableCode(problem, request.language(), request.code());
+        List<TestCaseRunResultDto> results = new ArrayList<>(cases.size());
+        int passedCount = 0;
+        String overallStatus = "ACCEPTED";
+        String firstStdout = "";
+        String firstStderr = "";
+
+        for (int i = 0; i < cases.size(); i++) {
+            TestCase tc = cases.get(i);
+            CodeExecutionClient.ExecutionOutcome outcome =
+                    codeExecutionClient.execute(request.language(), executableCode, tc.getInputData(), timeLimitMs);
+
+            String actual = outcome.stdout() != null ? outcome.stdout().trim() : "";
+            String expected =
+                    tc.getExpectedOutput() != null ? tc.getExpectedOutput().trim() : "";
+            boolean passed = "ACCEPTED".equals(outcome.status()) && actual.equals(expected);
+
+            if (i == 0) {
+                firstStdout = actual;
+                firstStderr = outcome.stderr();
+            }
+
+            String caseStatus;
+            if (!"ACCEPTED".equals(outcome.status())) {
+                caseStatus = outcome.status();
+                overallStatus = outcome.status();
+            } else if (passed) {
+                caseStatus = "PASSED";
+                passedCount++;
+            } else {
+                caseStatus = "WRONG_ANSWER";
+                if ("ACCEPTED".equals(overallStatus)) {
+                    overallStatus = "WRONG_ANSWER";
+                }
+            }
+
+            results.add(new TestCaseRunResultDto(
+                    i + 1, tc.isHidden(), passed, caseStatus, tc.getInputData(), expected, actual, outcome.stderr()));
+
+            if ("COMPILE_ERROR".equals(outcome.status())) {
+                break;
+            }
+        }
+
+        return new ExecutionSummary(overallStatus, passedCount, cases.size(), firstStdout, firstStderr, results);
+    }
+
+    private String buildExecutableCode(CodingQuestion problem, String language, String userCode) {
+        if (problem.getStarterCode() == null || language == null) {
+            return userCode;
+        }
+        String driverKey = "__driver_" + language.trim().toLowerCase(java.util.Locale.ROOT);
+        String driverTemplate = problem.getStarterCode().get(driverKey);
+        if (driverTemplate == null || !driverTemplate.contains("{{USER_CODE}}")) {
+            return userCode;
+        }
+        return driverTemplate.replace("{{USER_CODE}}", userCode);
+    }
+
+    private record ExecutionSummary(
+            String overallStatus,
+            int passedCount,
+            int totalCount,
+            String firstStdout,
+            String firstStderr,
+            List<TestCaseRunResultDto> results) {}
+}
