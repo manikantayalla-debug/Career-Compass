@@ -13,11 +13,16 @@ function formatCountdown(msRemaining) {
 
 export default function BaselineMcqAssessment() {
   const navigate = useNavigate()
+  const [careerName, setCareerName] = useState('')
+  const [hasInProgress, setHasInProgress] = useState(false)
   const [session, setSession] = useState(null)
+  const [result, setResult] = useState(null)
   const [currentIndex, setCurrentIndex] = useState(0)
   const [answers, setAnswers] = useState({})
   const [timeLeftMs, setTimeLeftMs] = useState(45 * 60 * 1000)
   const [loading, setLoading] = useState(true)
+  const [wantsToStart, setWantsToStart] = useState(false)
+  const [starting, setStarting] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
 
@@ -34,7 +39,7 @@ export default function BaselineMcqAssessment() {
 
   const proctor = useProctoring({
     assessmentId: session?.assessmentId,
-    enabled: Boolean(session && !submitting),
+    enabled: Boolean(session && !submitting && !result),
     initialStrikes: session?.strikeCount || 0,
     maxStrikes: session?.maxStrikes || 3,
     onAutoSubmit: handleAutoSubmitRedirect,
@@ -60,25 +65,24 @@ export default function BaselineMcqAssessment() {
             timedOut,
           }),
         })
-        const result = await res.json().catch(() => ({}))
+        const payload = await res.json().catch(() => ({}))
         if (!res.ok) {
-          setError(result.message || 'Unable to submit assessment')
+          setError(payload.message || 'Unable to submit assessment')
           submittingRef.current = false
           setSubmitting(false)
           return
         }
-        navigate('/assessment/coding', {
-          state: { assessmentResult: result },
-        })
+        setResult(payload)
       } catch {
         setError('Unable to reach server while submitting.')
         submittingRef.current = false
         setSubmitting(false)
       }
     },
-    [navigate, proctor]
+    [proctor]
   )
 
+  // Only inspect career + existing status on mount; do NOT start the timer yet.
   useEffect(() => {
     const token = localStorage.getItem('cc_token')
     if (!token) {
@@ -87,33 +91,32 @@ export default function BaselineMcqAssessment() {
     }
 
     let cancelled = false
-    async function startAssessment() {
+    async function loadPrecheck() {
       try {
-        const res = await fetch('/api/assessments/start', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${token}` },
-        })
-        if (res.status === 401) {
+        const headers = { Authorization: `Bearer ${token}` }
+        const [selectionRes, latestRes] = await Promise.all([
+          fetch('/api/careers/selection', { headers }),
+          fetch('/api/assessments/latest', { headers }),
+        ])
+        if (selectionRes.status === 401 || latestRes.status === 401) {
           localStorage.removeItem('cc_token')
           localStorage.removeItem('cc_user')
           localStorage.removeItem('cc_onboarding_complete')
           navigate('/login', { replace: true })
           return
         }
-        const data = await res.json().catch(() => ({}))
-        if (!res.ok) {
-          if (!cancelled) {
-            setError(data.message || 'Unable to start assessment')
-          }
-          return
+        if (selectionRes.ok) {
+          const sel = await selectionRes.json()
+          if (!cancelled) setCareerName(sel.careerName || '')
         }
-        if (!cancelled) {
-          setSession(data)
-          setAnswers(data.savedAnswers || {})
-          if (data.expiresAt) {
-            setTimeLeftMs(
-              Math.max(0, new Date(data.expiresAt).getTime() - Date.now())
-            )
+        if (latestRes.ok) {
+          const latest = await latestRes.json()
+          if (
+            !cancelled &&
+            latest.hasAssessment &&
+            latest.status === 'IN_PROGRESS'
+          ) {
+            setHasInProgress(true)
           }
         }
       } catch {
@@ -127,14 +130,54 @@ export default function BaselineMcqAssessment() {
       }
     }
 
-    startAssessment()
+    loadPrecheck()
     return () => {
       cancelled = true
     }
   }, [navigate])
 
+  async function handleStartClick() {
+    setError('')
+    setStarting(true)
+    try {
+      await proctor.startProctoring()
+      if (!document.fullscreenElement) {
+        return
+      }
+
+      const token = localStorage.getItem('cc_token')
+      const res = await fetch('/api/assessments/start', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (res.status === 401) {
+        proctor.stopProctoring()
+        localStorage.removeItem('cc_token')
+        localStorage.removeItem('cc_user')
+        localStorage.removeItem('cc_onboarding_complete')
+        navigate('/login', { replace: true })
+        return
+      }
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        proctor.stopProctoring()
+        setError(data.message || 'Unable to start assessment')
+        return
+      }
+      setSession(data)
+      setAnswers(data.savedAnswers || {})
+      if (data.expiresAt) {
+        setTimeLeftMs(
+          Math.max(0, new Date(data.expiresAt).getTime() - Date.now())
+        )
+      }
+    } finally {
+      setStarting(false)
+    }
+  }
+
   useEffect(() => {
-    if (!session?.expiresAt || !proctor.proctorReady) return
+    if (!session?.expiresAt || !proctor.proctorReady || result) return
     const targetMs = new Date(session.expiresAt).getTime()
 
     const timerId = window.setInterval(() => {
@@ -147,7 +190,7 @@ export default function BaselineMcqAssessment() {
     }, 1000)
 
     return () => window.clearInterval(timerId)
-  }, [session, proctor.proctorReady, submitToBackend])
+  }, [session, proctor.proctorReady, result, submitToBackend])
 
   async function handleSelectOption(questionId, optionId) {
     setAnswers((prev) => ({ ...prev, [questionId]: optionId }))
@@ -192,39 +235,168 @@ export default function BaselineMcqAssessment() {
         <AssessmentTopbar />
         <div className="assessment-body">
           <div className="cc-card" style={{ padding: 24 }}>
-            <p className="portal-subtitle">
-              Preparing your personalized assessment...
-            </p>
+            <p className="portal-subtitle">Loading assessment details...</p>
           </div>
         </div>
       </div>
     )
   }
 
-  if (error || !session || session.questions.length === 0) {
+  // Post-MCQ break & score summary screen before optional coding assessment
+  if (result) {
     return (
       <div className="assessment-shell">
         <AssessmentTopbar />
         <div className="assessment-body">
-          <div className="cc-card" style={{ padding: 24 }}>
-            <p className="error" role="alert">
-              {error || 'No questions available for your selected career.'}
+          <div
+            className="cc-card"
+            style={{ padding: 32, maxWidth: 620, margin: '32px auto' }}
+          >
+            <StatusBadge tone="green">MCQ ASSESSMENT COMPLETED</StatusBadge>
+            <h1 className="portal-title" style={{ marginTop: 12 }}>
+              Great work! Take a short break.
+            </h1>
+            <p className="portal-subtitle" style={{ marginTop: 8 }}>
+              Your MCQ answers have been saved and scored. You can start the
+              Coding Assessment now or return to your Dashboard and take it
+              later.
             </p>
-            <button
-              type="button"
-              className="cc-btn cc-btn--navy"
-              style={{ marginTop: 16 }}
-              onClick={() => navigate('/career-selection')}
+
+            <div
+              className="cc-card--soft"
+              style={{
+                marginTop: 20,
+                padding: 18,
+                display: 'grid',
+                gridTemplateColumns: 'repeat(3, 1fr)',
+                gap: 12,
+              }}
             >
-              Back to Career Selection
-            </button>
+              <div>
+                <div style={{ fontSize: 12, color: 'var(--cc-muted)' }}>
+                  MCQ Score
+                </div>
+                <div style={{ fontSize: 22, fontWeight: 700 }}>
+                  {result.mcqScore}%
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: 12, color: 'var(--cc-muted)' }}>
+                  Correct
+                </div>
+                <div style={{ fontSize: 22, fontWeight: 700 }}>
+                  {result.correctCount}/{result.totalQuestions}
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: 12, color: 'var(--cc-muted)' }}>
+                  Strikes
+                </div>
+                <div style={{ fontSize: 22, fontWeight: 700 }}>
+                  {result.strikeCount}/3
+                </div>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: 12, marginTop: 24 }}>
+              <button
+                type="button"
+                className="cc-btn cc-btn--outline"
+                onClick={() => navigate('/')}
+              >
+                Back to Dashboard
+              </button>
+              <button
+                type="button"
+                className="cc-btn cc-btn--navy"
+                onClick={() =>
+                  navigate('/assessment/coding', {
+                    state: { assessmentResult: result },
+                  })
+                }
+              >
+                Start Coding Assessment
+              </button>
+            </div>
           </div>
         </div>
       </div>
     )
   }
 
-  if (!proctor.proctorReady) {
+  // Step 1: Assessment overview page (no screen share prompt until user clicks Start)
+  if (!wantsToStart && !session) {
+    return (
+      <div className="assessment-shell">
+        <AssessmentTopbar />
+        <div className="assessment-body">
+          <div
+            className="cc-card"
+            style={{ padding: 32, maxWidth: 640, margin: '32px auto' }}
+          >
+            <StatusBadge tone="blue">BASELINE ASSESSMENT</StatusBadge>
+            <h1 className="portal-title" style={{ marginTop: 12 }}>
+              Baseline MCQ Assessment{careerName ? ` (${careerName})` : ''}
+            </h1>
+            <p className="portal-subtitle" style={{ marginTop: 8 }}>
+              Review the assessment details below. Your 45-minute timer will
+              only start after you proceed and enable proctoring.
+            </p>
+            <ul
+              style={{
+                marginTop: 14,
+                paddingLeft: 20,
+                color: 'var(--cc-text)',
+                fontSize: 14,
+                lineHeight: '24px',
+              }}
+            >
+              <li>
+                <strong>Format:</strong> Up to 20 multiple-choice questions
+                tailored to your selected technologies.
+              </li>
+              <li>
+                <strong>Duration:</strong> 45 minutes with automatic answer
+                saving.
+              </li>
+              <li>
+                <strong>Proctoring:</strong> Entire-screen share and fullscreen
+                mode will be requested on the next step.
+              </li>
+            </ul>
+
+            {error && (
+              <p className="error" role="alert" style={{ marginTop: 14 }}>
+                {error}
+              </p>
+            )}
+
+            <div style={{ display: 'flex', gap: 12, marginTop: 22 }}>
+              <button
+                type="button"
+                className="cc-btn cc-btn--outline"
+                onClick={() => navigate('/')}
+              >
+                Back to Dashboard
+              </button>
+              <button
+                type="button"
+                className="cc-btn cc-btn--navy"
+                onClick={() => setWantsToStart(true)}
+              >
+                {hasInProgress
+                  ? 'Resume MCQ Assessment'
+                  : 'Start MCQ Assessment'}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  // Step 2: Proctoring setup gate (only shown after clicking Start MCQ Assessment)
+  if (!session || !proctor.proctorReady) {
     return (
       <div className="assessment-shell">
         <AssessmentTopbar />
@@ -235,9 +407,10 @@ export default function BaselineMcqAssessment() {
           >
             <StatusBadge tone="blue">PROCTORED ASSESSMENT</StatusBadge>
             <h1 className="portal-title" style={{ marginTop: 12 }}>
-              Baseline MCQ Assessment ({session.careerName})
+              Baseline MCQ Assessment{careerName ? ` (${careerName})` : ''}
             </h1>
             <p className="portal-subtitle" style={{ marginTop: 8 }}>
+              Your 45-minute timer will only begin after you click Start below.
               To prevent switching tabs or glancing at other apps, this
               assessment requires:
             </p>
@@ -260,15 +433,15 @@ export default function BaselineMcqAssessment() {
                 hidden.
               </li>
               <li>
-                <strong>3-Strike Limit:</strong> Exiting fullscreen, switching
-                tabs, or clicking outside the browser logs a strike and
-                auto-submits at {proctor.maxStrikes} strikes.
+                <strong>10s Grace &amp; 3-Strike Limit:</strong> Leaving
+                fullscreen or switching tabs opens a 10-second red warning; not
+                returning in time or hitting 3 strikes auto-submits.
               </li>
             </ul>
 
-            {proctor.proctorError && (
+            {(error || proctor.proctorError) && (
               <p className="error" role="alert" style={{ marginTop: 14 }}>
-                {proctor.proctorError}
+                {error || proctor.proctorError}
               </p>
             )}
 
@@ -283,11 +456,39 @@ export default function BaselineMcqAssessment() {
               <button
                 type="button"
                 className="cc-btn cc-btn--navy"
-                onClick={proctor.startProctoring}
+                disabled={starting}
+                onClick={handleStartClick}
               >
-                Share Entire Screen &amp; Enter Fullscreen
+                {starting
+                  ? 'Starting...'
+                  : hasInProgress
+                    ? 'Resume Assessment in Fullscreen'
+                    : 'Share Entire Screen & Start Assessment'}
               </button>
             </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (session.questions.length === 0) {
+    return (
+      <div className="assessment-shell">
+        <AssessmentTopbar />
+        <div className="assessment-body">
+          <div className="cc-card" style={{ padding: 24 }}>
+            <p className="error" role="alert">
+              No questions available for your selected career.
+            </p>
+            <button
+              type="button"
+              className="cc-btn cc-btn--navy"
+              style={{ marginTop: 16 }}
+              onClick={() => navigate('/career-selection')}
+            >
+              Back to Career Selection
+            </button>
           </div>
         </div>
       </div>
