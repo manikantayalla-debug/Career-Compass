@@ -64,4 +64,10 @@ public class AssessmentController {
             @AuthenticationPrincipal CustomUserDetails principal) {
         return ResponseEntity.ok(assessmentService.getLatestSummary(principal.getUserId()));
     }
+
+    @GetMapping("/{assessmentId}/result")
+    public ResponseEntity<AssessmentResultResponse> getResult(
+            @AuthenticationPrincipal CustomUserDetails principal, @PathVariable UUID assessmentId) {
+        return ResponseEntity.ok(assessmentService.getResult(principal.getUserId(), assessmentId));
+    }
 }

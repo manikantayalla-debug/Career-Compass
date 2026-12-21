@@ -167,6 +167,31 @@ class AssessmentServiceTest {
     }
 
     @Test
+    void logViolation_autoSubmitsImmediatelyOnGracePeriodExpired() {
+        UUID userId = UUID.randomUUID();
+        UUID assessmentId = UUID.randomUUID();
+        Assessment assessment = Assessment.builder()
+                .assessmentId(assessmentId)
+                .assessmentType(AssessmentType.BASELINE)
+                .status(AssessmentStatus.IN_PROGRESS)
+                .strikeCount(0)
+                .build();
+
+        when(assessmentRepository.findByAssessmentIdAndUser_UserId(assessmentId, userId))
+                .thenReturn(Optional.of(assessment));
+        when(assessmentQuestionRepository.findMcqQuestionsByAssessmentId(assessmentId))
+                .thenReturn(List.of());
+        when(mcqResponseRepository.findByAssessment_AssessmentId(assessmentId)).thenReturn(List.of());
+
+        ViolationResponse response = assessmentService.logViolation(
+                userId, assessmentId, new LogViolationRequest(ViolationType.GRACE_PERIOD_EXPIRED, null));
+
+        assertEquals(1, response.strikeCount());
+        assertTrue(response.autoSubmitted());
+        assertEquals(AssessmentStatus.AUTO_SUBMITTED_VIOLATION, response.status());
+    }
+
+    @Test
     void submitAssessment_calculatesScorePercentage() {
         UUID userId = UUID.randomUUID();
         UUID assessmentId = UUID.randomUUID();
@@ -214,6 +239,8 @@ class AssessmentServiceTest {
         assertEquals(2, result.totalQuestions());
         assertEquals(1, result.correctCount());
         assertEquals(new BigDecimal("50.00"), result.mcqScore());
+        assertEquals(1, result.breakdown().size());
+        assertEquals("JavaScript", result.breakdown().get(0).technologyName());
         assertFalse(result.completedAt() == null);
     }
 }

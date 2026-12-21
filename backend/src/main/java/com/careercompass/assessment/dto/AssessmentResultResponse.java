@@ -4,6 +4,7 @@ import com.careercompass.assessment.AssessmentStatus;
 import com.careercompass.assessment.AssessmentType;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 public record AssessmentResultResponse(
@@ -18,4 +19,5 @@ public record AssessmentResultResponse(
         BigDecimal mcqScore,
         BigDecimal totalScore,
         int strikeCount,
-        Instant completedAt) {}
+        Instant completedAt,
+        List<TechnologyBreakdownDto> breakdown) {}
