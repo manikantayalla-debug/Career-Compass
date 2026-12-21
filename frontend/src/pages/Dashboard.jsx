@@ -32,7 +32,7 @@ const TOPIC_ICONS = {
 export default function Dashboard({ data = studentDashboardData }) {
   const navigate = useNavigate()
   const [selection, setSelection] = useState(null)
-  const [latestAssessment, setLatestAssessment] = useState(null)
+  const [assessmentSummary, setAssessmentSummary] = useState(null)
 
   const storedUser = (() => {
     try {
@@ -69,17 +69,19 @@ export default function Dashboard({ data = studentDashboardData }) {
           const payload = await selectionRes.json()
           if (!cancelled) {
             if (!payload.onboardingComplete) {
+              localStorage.setItem('cc_onboarding_complete', 'false')
               navigate('/career-selection', { replace: true })
               return
             }
+            localStorage.setItem('cc_onboarding_complete', 'true')
             setSelection(payload)
           }
         }
 
         if (assessmentRes?.ok) {
-          const assessmentPayload = await assessmentRes.json()
+          const summary = await assessmentRes.json()
           if (!cancelled) {
-            setLatestAssessment(assessmentPayload)
+            setAssessmentSummary(summary)
           }
         }
       })
@@ -97,15 +99,16 @@ export default function Dashboard({ data = studentDashboardData }) {
     'AUTO_SUBMITTED_TIMEOUT',
   ])
   const hasCompletedAssessment = Boolean(
-    latestAssessment?.hasAssessment &&
-    completedStatuses.has(latestAssessment.status)
+    assessmentSummary?.hasAssessment &&
+    completedStatuses.has(assessmentSummary.status)
   )
   const hasInProgressAssessment = Boolean(
-    latestAssessment?.hasAssessment && latestAssessment.status === 'IN_PROGRESS'
+    assessmentSummary?.hasAssessment &&
+    assessmentSummary.status === 'IN_PROGRESS'
   )
   const hasCompletedReassessment = Boolean(
     hasCompletedAssessment &&
-    latestAssessment?.assessmentType === 'REASSESSMENT'
+    assessmentSummary?.assessmentType === 'REASSESSMENT'
   )
 
   const journeyStages = [
@@ -161,6 +164,31 @@ export default function Dashboard({ data = studentDashboardData }) {
   const stats = data.stats.map((stat) => {
     if (stat.id === 'selected-career' && selection?.careerName) {
       return { ...stat, value: selection.careerName }
+    }
+    if (stat.id === 'assessment-status' && assessmentSummary) {
+      if (!assessmentSummary.hasAssessment) {
+        return {
+          ...stat,
+          value: 'Not Started',
+          caption: 'Take your baseline assessment',
+        }
+      }
+      if (assessmentSummary.status === 'IN_PROGRESS') {
+        return {
+          ...stat,
+          value: 'In Progress',
+          caption: 'Resume your baseline assessment',
+        }
+      }
+      const scoreLabel =
+        assessmentSummary.mcqScore != null
+          ? `MCQ Score: ${assessmentSummary.mcqScore}%`
+          : 'Skill assessment submitted'
+      return {
+        ...stat,
+        value: 'Completed',
+        caption: scoreLabel,
+      }
     }
     if (
       stat.id === 'skills-to-improve' &&

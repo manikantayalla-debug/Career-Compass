@@ -17,13 +17,31 @@ export default function Register() {
 
   // runs every time you type in any box
   const update = (e) => {
-    setForm({ ...form, [e.target.id]: e.target.value })
+    const { id, value } = e.target
+    if (id === 'name') {
+      const cleaned = value.replace(/[^A-Za-z ]/g, '')
+      setForm({ ...form, name: cleaned })
+      if (cleaned !== value) {
+        setError('Full name can only contain alphabetic letters and spaces')
+      } else {
+        setError('')
+      }
+      return
+    }
+    setForm({ ...form, [id]: value })
     setError('')
   }
 
   // runs when you press Register
   const submit = async (e) => {
     e.preventDefault()
+    const trimmedName = form.name.trim()
+    if (!/^[A-Za-z]+(?:\s+[A-Za-z]+)*$/.test(trimmedName)) {
+      setError(
+        'Full name must contain only alphabetic letters (no numbers or special characters)'
+      )
+      return
+    }
     if (form.password !== form.confirm) {
       setError('Passwords do not match')
       return
@@ -34,7 +52,7 @@ export default function Register() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          fullName: form.name,
+          fullName: trimmedName,
           email: form.email,
           password: form.password,
         }),
