@@ -314,7 +314,7 @@ export default function BaselineMcqAssessment() {
             position: 'fixed',
             inset: 0,
             zIndex: 1000,
-            background: 'rgba(15, 23, 42, 0.92)',
+            background: 'rgba(127, 29, 29, 0.96)',
             backdropFilter: 'blur(8px)',
             display: 'flex',
             alignItems: 'center',
@@ -324,16 +324,40 @@ export default function BaselineMcqAssessment() {
         >
           <div
             className="cc-card"
-            style={{ padding: 32, maxWidth: 480, textAlign: 'center' }}
+            style={{
+              padding: 36,
+              maxWidth: 500,
+              textAlign: 'center',
+              borderColor: '#ef4444',
+              background: '#fef2f2',
+            }}
           >
-            <StatusBadge tone="amber">
-              PROCTORING LOCK ({proctor.strikeCount}/{proctor.maxStrikes})
+            <StatusBadge tone="red">
+              PROCTORING VIOLATION ({proctor.strikeCount}/{proctor.maxStrikes})
             </StatusBadge>
-            <h2 className="cc-section-title" style={{ marginTop: 12 }}>
-              Assessment Paused
+            <h2
+              className="cc-section-title"
+              style={{ marginTop: 14, color: '#991b1b' }}
+            >
+              Return to Fullscreen Immediately
             </h2>
-            <p className="portal-subtitle" style={{ marginTop: 8 }}>
-              {proctor.lockedReason}
+            <p
+              style={{
+                marginTop: 10,
+                fontSize: 44,
+                fontWeight: 700,
+                lineHeight: 1.1,
+                color: '#dc2626',
+              }}
+            >
+              {proctor.graceSecondsLeft}s
+            </p>
+            <p
+              className="portal-subtitle"
+              style={{ marginTop: 10, color: '#7f1d1d' }}
+            >
+              {proctor.lockedReason} Your assessment will auto-submit when the
+              countdown reaches 0.
             </p>
             {proctor.proctorError && (
               <p className="error" role="alert" style={{ marginTop: 10 }}>
@@ -343,7 +367,7 @@ export default function BaselineMcqAssessment() {
             <button
               type="button"
               className="cc-btn cc-btn--navy"
-              style={{ marginTop: 20 }}
+              style={{ marginTop: 22 }}
               onClick={proctor.startProctoring}
             >
               Return to Fullscreen &amp; Resume

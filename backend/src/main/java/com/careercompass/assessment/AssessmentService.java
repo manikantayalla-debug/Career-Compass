@@ -166,7 +166,7 @@ public class AssessmentService {
                 .build());
 
         boolean autoSubmitted = false;
-        if (nextStrike >= MAX_STRIKES) {
+        if (nextStrike >= MAX_STRIKES || request.violationType() == ViolationType.GRACE_PERIOD_EXPIRED) {
             finalizeAssessment(assessment, AssessmentStatus.AUTO_SUBMITTED_VIOLATION);
             autoSubmitted = true;
         } else {

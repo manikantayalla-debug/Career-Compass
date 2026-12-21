@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+const GRACE_PERIOD_SECONDS = 10
+
 export default function useProctoring({
   assessmentId,
   enabled,
@@ -9,6 +11,7 @@ export default function useProctoring({
 }) {
   const [proctorReady, setProctorReady] = useState(false)
   const [lockedReason, setLockedReason] = useState('')
+  const [graceSecondsLeft, setGraceSecondsLeft] = useState(GRACE_PERIOD_SECONDS)
   const [proctorError, setProctorError] = useState('')
   const [reportedStrikes, setReportedStrikes] = useState(null)
   const [warningMessage, setWarningMessage] = useState('')
@@ -56,16 +59,19 @@ export default function useProctoring({
   }, [])
 
   const reportViolation = useCallback(
-    async (violationType, lockText) => {
+    async (violationType, lockText, forceBypassDebounce = false) => {
       if (!assessmentId || stoppedRef.current) return
       const now = Date.now()
       // Avoid double-striking when blur + fullscreenchange fire together
-      if (now - lastViolationAtRef.current < 1500) {
+      if (!forceBypassDebounce && now - lastViolationAtRef.current < 1500) {
         if (lockText) setLockedReason(lockText)
         return
       }
       lastViolationAtRef.current = now
-      if (lockText) setLockedReason(lockText)
+      if (lockText) {
+        setLockedReason(lockText)
+        setGraceSecondsLeft(GRACE_PERIOD_SECONDS)
+      }
 
       const token = localStorage.getItem('cc_token')
       if (!token) return
@@ -206,6 +212,27 @@ export default function useProctoring({
   }, [enabled, proctorReady, assessmentId, reportViolation])
 
   useEffect(() => {
+    if (!lockedReason || !enabled || !assessmentId) return
+
+    const timerId = window.setInterval(() => {
+      setGraceSecondsLeft((prev) => {
+        if (prev <= 1) {
+          window.clearInterval(timerId)
+          reportViolation(
+            'GRACE_PERIOD_EXPIRED',
+            'Grace period expired. Auto-submitting assessment...',
+            true
+          )
+          return 0
+        }
+        return prev - 1
+      })
+    }, 1000)
+
+    return () => window.clearInterval(timerId)
+  }, [lockedReason, enabled, assessmentId, reportViolation])
+
+  useEffect(() => {
     return () => {
       stopProctoring()
     }
@@ -214,6 +241,7 @@ export default function useProctoring({
   return {
     proctorReady,
     lockedReason,
+    graceSecondsLeft,
     proctorError,
     strikeCount,
     maxStrikes,
