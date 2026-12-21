@@ -32,6 +32,7 @@ const TOPIC_ICONS = {
 export default function Dashboard({ data = studentDashboardData }) {
   const navigate = useNavigate()
   const [selection, setSelection] = useState(null)
+  const [latestAssessment, setLatestAssessment] = useState(null)
 
   const storedUser = (() => {
     try {
@@ -49,23 +50,36 @@ export default function Dashboard({ data = studentDashboardData }) {
     }
 
     let cancelled = false
-    fetch('/api/careers/selection', {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then(async (res) => {
-        if (res.status === 401) {
+    const headers = { Authorization: `Bearer ${token}` }
+
+    Promise.all([
+      fetch('/api/careers/selection', { headers }),
+      fetch('/api/assessments/latest', { headers }).catch(() => null),
+    ])
+      .then(async ([selectionRes, assessmentRes]) => {
+        if (selectionRes.status === 401 || assessmentRes?.status === 401) {
           localStorage.removeItem('cc_token')
           localStorage.removeItem('cc_user')
+          localStorage.removeItem('cc_onboarding_complete')
           navigate('/login', { replace: true })
           return
         }
-        if (!res.ok) return
-        const payload = await res.json()
-        if (!cancelled) {
-          if (!payload.onboardingComplete) {
-            navigate('/career-selection', { replace: true })
-          } else {
+
+        if (selectionRes.ok) {
+          const payload = await selectionRes.json()
+          if (!cancelled) {
+            if (!payload.onboardingComplete) {
+              navigate('/career-selection', { replace: true })
+              return
+            }
             setSelection(payload)
+          }
+        }
+
+        if (assessmentRes?.ok) {
+          const assessmentPayload = await assessmentRes.json()
+          if (!cancelled) {
+            setLatestAssessment(assessmentPayload)
           }
         }
       })
@@ -77,6 +91,73 @@ export default function Dashboard({ data = studentDashboardData }) {
   }, [navigate])
 
   const studentName = storedUser?.fullName || data.studentName
+  const completedStatuses = new Set([
+    'SUBMITTED',
+    'AUTO_SUBMITTED_VIOLATION',
+    'AUTO_SUBMITTED_TIMEOUT',
+  ])
+  const hasCompletedAssessment = Boolean(
+    latestAssessment?.hasAssessment &&
+    completedStatuses.has(latestAssessment.status)
+  )
+  const hasInProgressAssessment = Boolean(
+    latestAssessment?.hasAssessment && latestAssessment.status === 'IN_PROGRESS'
+  )
+  const hasCompletedReassessment = Boolean(
+    hasCompletedAssessment &&
+    latestAssessment?.assessmentType === 'REASSESSMENT'
+  )
+
+  const journeyStages = [
+    {
+      id: 1,
+      title: 'Skill Assessment',
+      status: hasCompletedAssessment
+        ? 'Completed'
+        : hasInProgressAssessment
+          ? 'In progress'
+          : 'Not started',
+      state: hasCompletedAssessment ? 'done' : 'active',
+    },
+    {
+      id: 2,
+      title: 'Skill Gap Analysis',
+      status: hasCompletedAssessment ? 'Completed' : 'Pending',
+      state: hasCompletedAssessment ? 'done' : 'pending',
+    },
+    {
+      id: 3,
+      title: 'Personalized Roadmap',
+      status: hasCompletedReassessment
+        ? 'Completed'
+        : hasCompletedAssessment
+          ? 'In progress'
+          : 'Pending',
+      state: hasCompletedReassessment
+        ? 'done'
+        : hasCompletedAssessment
+          ? 'active'
+          : 'pending',
+    },
+    {
+      id: 4,
+      title: 'Reassessment',
+      status: hasCompletedReassessment ? 'Completed' : 'Pending',
+      state: hasCompletedReassessment ? 'done' : 'pending',
+    },
+  ]
+  const completedJourneyCount = journeyStages.filter(
+    (s) => s.state === 'done'
+  ).length
+  const journeySummary = `${completedJourneyCount} of ${journeyStages.length} stages complete`
+  const journeySubtitle = hasCompletedReassessment
+    ? 'Great job! All stages of your learning journey are complete.'
+    : hasCompletedAssessment
+      ? 'Your next step: follow your personalized learning roadmap.'
+      : hasInProgressAssessment
+        ? 'Your next step: finish your in-progress baseline skill assessment.'
+        : 'Your next step: take your baseline skill assessment to unlock your roadmap.'
+
   const stats = data.stats.map((stat) => {
     if (stat.id === 'selected-career' && selection?.careerName) {
       return { ...stat, value: selection.careerName }
@@ -125,13 +206,13 @@ export default function Dashboard({ data = studentDashboardData }) {
         <div className="journey-header">
           <div>
             <h2 className="cc-section-title">My Learning Journey</h2>
-            <p className="portal-subtitle">{data.journey.subtitle}</p>
+            <p className="portal-subtitle">{journeySubtitle}</p>
           </div>
-          <span className="journey-count">{data.journey.summary}</span>
+          <span className="journey-count">{journeySummary}</span>
         </div>
 
         <div className="journey-steps">
-          {data.journey.stages.map((stage) => {
+          {journeyStages.map((stage) => {
             const stepClass =
               stage.state === 'done'
                 ? 'journey-step journey-step--done'
@@ -175,8 +256,8 @@ export default function Dashboard({ data = studentDashboardData }) {
         <div>
           <h2 className="cc-section-title">Recommended Learning</h2>
           <p className="portal-subtitle" style={{ marginTop: 6 }}>
-            Focus on these four skills to move closer to your Web Developer
-            career.
+            Focus on these four skills to move closer to your{' '}
+            {selection?.careerName || 'target'} career.
           </p>
         </div>
 
