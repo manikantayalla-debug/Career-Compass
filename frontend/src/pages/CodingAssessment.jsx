@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import Editor from '@monaco-editor/react'
 import AssessmentTopbar from '../components/AssessmentTopbar.jsx'
 import StatusBadge from '../components/StatusBadge.jsx'
 import useProctoring from '../hooks/useProctoring.js'
 
 const LANGUAGES = [
-  { label: 'Python', value: 'python' },
+  { label: 'Python 3', value: 'python' },
   { label: 'JavaScript', value: 'javascript' },
-  { label: 'Java', value: 'java' },
+  { label: 'Java 15', value: 'java' },
 ]
 
 export default function CodingAssessment() {
@@ -21,6 +22,8 @@ export default function CodingAssessment() {
   const [running, setRunning] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [executionResult, setExecutionResult] = useState(null)
+  const [consoleTab, setConsoleTab] = useState('cases')
+  const [activeCaseIdx, setActiveCaseIdx] = useState(0)
   const [finished, setFinished] = useState(false)
   const [error, setError] = useState('')
 
@@ -43,7 +46,6 @@ export default function CodingAssessment() {
     }
   }, [navigate])
 
-  // Accidental refresh/close warning during active coding session
   useEffect(() => {
     if (!session || !proctor.proctorReady || finished) return
 
@@ -94,15 +96,29 @@ export default function CodingAssessment() {
 
   const currentProblem = session?.problems?.[activeProblemIdx] || null
   const codeKey = currentProblem ? `${currentProblem.codingId}:${language}` : ''
+  const starterForLang = currentProblem?.starterCode?.[language] ?? ''
   const currentCode = currentProblem
-    ? (codeByProblemLang[codeKey] ??
-      currentProblem.starterCode?.[language] ??
-      '')
+    ? (codeByProblemLang[codeKey] ?? starterForLang)
     : ''
 
   function handleCodeChange(nextCode) {
     if (!codeKey) return
-    setCodeByProblemLang((prev) => ({ ...prev, [codeKey]: nextCode }))
+    setCodeByProblemLang((prev) => ({
+      ...prev,
+      [codeKey]: nextCode ?? '',
+    }))
+  }
+
+  function handleResetCode() {
+    if (!codeKey) return
+    setCodeByProblemLang((prev) => ({
+      ...prev,
+      [codeKey]: starterForLang,
+    }))
+    setExecutionResult(null)
+    setConsoleTab('cases')
+    setActiveCaseIdx(0)
+    setError('')
   }
 
   async function executeEndpoint(endpoint) {
@@ -128,12 +144,16 @@ export default function CodingAssessment() {
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
         setError(data.message || 'Code execution failed')
+        setConsoleTab('result')
         return null
       }
       setExecutionResult(data)
+      setConsoleTab('result')
+      setActiveCaseIdx(0)
       return data
     } catch {
       setError('Unable to reach server during code execution.')
+      setConsoleTab('result')
       return null
     }
   }
@@ -160,7 +180,6 @@ export default function CodingAssessment() {
     return null
   }
 
-  // Step 1: Coding assessment overview (no screen share popup yet)
   if (!wantsToStart && !session) {
     return (
       <div className="assessment-shell">
@@ -175,9 +194,9 @@ export default function CodingAssessment() {
               Baseline Coding Assessment
             </h1>
             <p className="portal-subtitle" style={{ marginTop: 8 }}>
-              Solve practical coding problems in Python, JavaScript, or Java.
-              Your code will be compiled and tested against sample and hidden
-              test cases.
+              Complete the starter function in Python, JavaScript, or Java. No
+              input/output boilerplate needed—your function is tested
+              automatically.
             </p>
             <ul
               style={{
@@ -189,12 +208,12 @@ export default function CodingAssessment() {
               }}
             >
               <li>
-                <strong>Run Code:</strong> Test your solution against visible
-                sample cases anytime.
+                <strong>Run Code:</strong> Test against visible sample cases
+                inside the Monaco Editor.
               </li>
               <li>
-                <strong>Submit Code:</strong> Evaluates against all sample +
-                hidden test cases and updates your score.
+                <strong>Submit Code:</strong> Evaluates all sample and hidden
+                test cases and updates your score.
               </li>
               <li>
                 <strong>Proctoring:</strong> Entire-screen share and fullscreen
@@ -230,7 +249,6 @@ export default function CodingAssessment() {
     )
   }
 
-  // Step 2: Proctoring setup gate
   if (!session || !proctor.proctorReady) {
     return (
       <div className="assessment-shell">
@@ -304,15 +322,28 @@ export default function CodingAssessment() {
     )
   }
 
-  const passedCount = executionResult?.passedCount ?? 0
-  const totalCount = executionResult?.totalCount ?? 0
-  const failedCount = Math.max(0, totalCount - passedCount)
-  const firstSample = currentProblem.sampleTestCases?.[0]
+  const samples = currentProblem.sampleTestCases || []
+  const resultCases = executionResult?.results || []
+  const activeSample = samples[activeCaseIdx] || samples[0]
+  const activeResult = resultCases[activeCaseIdx] || resultCases[0]
+  const difficultyColor =
+    currentProblem.difficulty === 'EASY'
+      ? '#4ade80'
+      : currentProblem.difficulty === 'HARD'
+        ? '#f87171'
+        : '#fbbf24'
 
   return (
-    <div className="assessment-shell">
-      <AssessmentTopbar />
-
+    <div
+      style={{
+        height: '100vh',
+        display: 'flex',
+        flexDirection: 'column',
+        background: '#0b1120',
+        color: '#e2e8f0',
+        overflow: 'hidden',
+      }}
+    >
       {proctor.lockedReason && (
         <div
           role="dialog"
@@ -378,466 +409,613 @@ export default function CodingAssessment() {
         </div>
       )}
 
-      <div className="assessment-body">
-        {proctor.warningMessage && (
-          <div
-            className="cc-card"
-            role="alert"
+      {/* Compact single-row LeetCode-style top bar */}
+      <header
+        style={{
+          height: 52,
+          padding: '0 16px',
+          background: '#111827',
+          borderBottom: '1px solid #1f2937',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 12,
+          flexShrink: 0,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span
             style={{
-              padding: '12px 16px',
-              borderColor: '#f59e0b',
-              background: '#fffbeb',
-              color: '#92400e',
-              fontSize: 14,
-              fontWeight: 500,
+              fontWeight: 700,
+              fontSize: 15,
+              color: '#f8fafc',
+              marginRight: 6,
             }}
           >
-            {proctor.warningMessage}
-          </div>
-        )}
+            Career Compass
+          </span>
+          {session.problems.map((p, idx) => {
+            const active = idx === activeProblemIdx
+            return (
+              <button
+                key={p.codingId}
+                type="button"
+                onClick={() => {
+                  setActiveProblemIdx(idx)
+                  setExecutionResult(null)
+                  setConsoleTab('cases')
+                  setActiveCaseIdx(0)
+                  setError('')
+                }}
+                style={{
+                  padding: '6px 12px',
+                  borderRadius: 6,
+                  border: active ? '1px solid #3b82f6' : '1px solid #374151',
+                  background: active ? '#1e3a8a' : '#1f2937',
+                  color: '#f8fafc',
+                  fontSize: 13,
+                  fontWeight: 500,
+                  cursor: 'pointer',
+                }}
+              >
+                {idx + 1}. {p.title}
+              </button>
+            )
+          })}
+        </div>
 
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span
+            style={{
+              padding: '4px 10px',
+              borderRadius: 999,
+              fontSize: 12,
+              fontWeight: 600,
+              background: proctor.strikeCount > 0 ? '#78350f' : '#1f2937',
+              color: proctor.strikeCount > 0 ? '#fde68a' : '#94a3b8',
+            }}
+          >
+            Strikes: {proctor.strikeCount}/{proctor.maxStrikes}
+          </span>
+          <button
+            type="button"
+            disabled={running || submitting}
+            onClick={handleRunCode}
+            style={{
+              padding: '7px 14px',
+              borderRadius: 6,
+              border: '1px solid #374151',
+              background: '#1f2937',
+              color: '#f8fafc',
+              fontSize: 13,
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            {running ? 'Running...' : 'Run'}
+          </button>
+          <button
+            type="button"
+            disabled={running || submitting}
+            onClick={handleSubmitProblem}
+            style={{
+              padding: '7px 16px',
+              borderRadius: 6,
+              border: 'none',
+              background: '#16a34a',
+              color: '#ffffff',
+              fontSize: 13,
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            {submitting ? 'Submitting...' : 'Submit'}
+          </button>
+          <button
+            type="button"
+            onClick={handleFinishCoding}
+            style={{
+              padding: '7px 14px',
+              borderRadius: 6,
+              border: 'none',
+              background: '#2563eb',
+              color: '#ffffff',
+              fontSize: 13,
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            Finish
+          </button>
+        </div>
+      </header>
+
+      {proctor.warningMessage && (
         <div
+          role="alert"
           style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 24,
-            flexWrap: 'wrap',
+            padding: '8px 16px',
+            background: '#78350f',
+            color: '#fef3c7',
+            fontSize: 13,
+            fontWeight: 500,
+            borderBottom: '1px solid #92400e',
           }}
         >
-          <div>
-            <h1 className="portal-title">
-              Coding Assessment ({session.careerName})
-            </h1>
-            <p
-              style={{
-                marginTop: 6,
-                fontSize: 14,
-                fontWeight: 600,
-                color: 'var(--cc-blue)',
-              }}
-            >
-              Problem {activeProblemIdx + 1} of {session.problems.length} ·{' '}
-              {currentProblem.technologyName} · Strikes: {proctor.strikeCount}/
-              {proctor.maxStrikes}
-            </p>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            {session.problems.length > 1 &&
-              session.problems.map((p, idx) => (
-                <button
-                  key={p.codingId}
-                  type="button"
-                  onClick={() => {
-                    setActiveProblemIdx(idx)
-                    setExecutionResult(null)
-                    setError('')
-                  }}
-                  className={`cc-btn cc-btn--sm ${
-                    idx === activeProblemIdx
-                      ? 'cc-btn--blue'
-                      : 'cc-btn--outline'
-                  }`}
-                >
-                  Problem {idx + 1}
-                </button>
-              ))}
-
-            <button
-              type="button"
-              onClick={handleFinishCoding}
-              className="cc-btn cc-btn--navy cc-btn--lg"
-            >
-              Finish Assessment
-            </button>
-          </div>
+          {proctor.warningMessage}
         </div>
+      )}
 
-        <div className="coding-layout">
-          <section
-            className="cc-card"
+      {/* Full-height 2-column IDE split */}
+      <div
+        style={{
+          flex: 1,
+          minHeight: 0,
+          display: 'grid',
+          gridTemplateColumns: '42% 58%',
+          gap: 8,
+          padding: 8,
+        }}
+      >
+        {/* Left Pane: Problem Description */}
+        <section
+          style={{
+            background: '#111827',
+            border: '1px solid #1f2937',
+            borderRadius: 8,
+            padding: 24,
+            overflowY: 'auto',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 18,
+          }}
+        >
+          <div
             style={{
-              padding: 32,
-              minHeight: 640,
               display: 'flex',
-              flexDirection: 'column',
-              gap: 20,
+              justifyContent: 'space-between',
+              alignItems: 'center',
             }}
           >
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span
-                  style={{
-                    fontSize: 14,
-                    fontWeight: 600,
-                    color: 'var(--cc-blue)',
-                  }}
-                >
-                  Problem Description
-                </span>
-                <StatusBadge tone="blue">
-                  {currentProblem.difficulty}
-                </StatusBadge>
-              </div>
-              <h2
-                style={{
-                  fontSize: 21,
-                  fontWeight: 600,
-                  lineHeight: '32px',
-                  color: 'var(--cc-text)',
-                }}
-              >
-                {currentProblem.title}
-              </h2>
-            </div>
-
-            <p
+            <span style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>
+              {currentProblem.technologyName} · {currentProblem.topicName}
+            </span>
+            <span
               style={{
-                fontSize: 15,
-                lineHeight: '23px',
-                color: 'var(--cc-text)',
+                fontSize: 12,
+                fontWeight: 700,
+                color: difficultyColor,
+                background: '#1f2937',
+                padding: '3px 10px',
+                borderRadius: 999,
               }}
             >
-              {currentProblem.problemStatement}
-            </p>
+              {currentProblem.difficulty} · {currentProblem.points} pts
+            </span>
+          </div>
 
+          <h1 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc' }}>
+            {activeProblemIdx + 1}. {currentProblem.title}
+          </h1>
+
+          <p style={{ fontSize: 14, lineHeight: '22px', color: '#cbd5e1' }}>
+            {currentProblem.problemStatement}
+          </p>
+
+          <div
+            style={{
+              background: '#0f172a',
+              border: '1px solid #1e293b',
+              borderRadius: 6,
+              padding: 14,
+              fontSize: 13,
+              lineHeight: '22px',
+              color: '#cbd5e1',
+            }}
+          >
             <div>
-              <h3
-                style={{
-                  fontSize: 14,
-                  fontWeight: 600,
-                  color: 'var(--cc-text)',
-                }}
-              >
-                Input Format:
-              </h3>
-              <p
-                style={{ marginTop: 6, fontSize: 14, color: 'var(--cc-muted)' }}
-              >
-                {currentProblem.inputFormat}
-              </p>
+              <strong style={{ color: '#f8fafc' }}>Input:</strong>{' '}
+              {currentProblem.inputFormat}
             </div>
-
             <div>
-              <h3
-                style={{
-                  fontSize: 14,
-                  fontWeight: 600,
-                  color: 'var(--cc-text)',
-                }}
-              >
-                Output Format:
-              </h3>
-              <p
-                style={{ marginTop: 6, fontSize: 14, color: 'var(--cc-muted)' }}
-              >
-                {currentProblem.outputFormat}
-              </p>
+              <strong style={{ color: '#f8fafc' }}>Returns:</strong>{' '}
+              {currentProblem.outputFormat}
             </div>
-
-            {firstSample && (
-              <div className="cc-grid-2">
-                <div
-                  style={{
-                    background: 'var(--cc-bg)',
-                    border: '1px solid var(--cc-border)',
-                    borderRadius: 6,
-                    padding: 16,
-                  }}
-                >
-                  <p
-                    style={{
-                      fontSize: 13,
-                      fontWeight: 600,
-                      color: 'var(--cc-text)',
-                    }}
-                  >
-                    Sample Input:
-                  </p>
-                  <pre
-                    style={{
-                      marginTop: 8,
-                      fontSize: 14,
-                      whiteSpace: 'pre-wrap',
-                      color: 'var(--cc-text)',
-                    }}
-                  >
-                    {firstSample.inputData}
-                  </pre>
-                </div>
-                <div
-                  style={{
-                    background: 'var(--cc-bg)',
-                    border: '1px solid var(--cc-border)',
-                    borderRadius: 6,
-                    padding: 16,
-                  }}
-                >
-                  <p
-                    style={{
-                      fontSize: 13,
-                      fontWeight: 600,
-                      color: 'var(--cc-text)',
-                    }}
-                  >
-                    Sample Output:
-                  </p>
-                  <pre
-                    style={{
-                      marginTop: 8,
-                      fontSize: 14,
-                      whiteSpace: 'pre-wrap',
-                      color: 'var(--cc-text)',
-                    }}
-                  >
-                    {firstSample.expectedOutput}
-                  </pre>
-                </div>
-              </div>
-            )}
-
             {currentProblem.constraints && (
               <div>
-                <h3
-                  style={{
-                    fontSize: 14,
-                    fontWeight: 600,
-                    color: 'var(--cc-text)',
-                  }}
-                >
-                  Constraints:
-                </h3>
-                <p
-                  style={{
-                    marginTop: 6,
-                    fontSize: 14,
-                    color: 'var(--cc-muted)',
-                  }}
-                >
+                <strong style={{ color: '#f8fafc' }}>Constraints:</strong>{' '}
+                <code style={{ color: '#93c5fd' }}>
                   {currentProblem.constraints}
-                </p>
+                </code>
               </div>
             )}
-          </section>
+          </div>
 
-          <section
-            style={{ display: 'flex', flexDirection: 'column', gap: 24 }}
-          >
-            <div className="cc-card" style={{ padding: 0, overflow: 'hidden' }}>
-              <div
-                style={{
-                  height: 64,
-                  padding: '0 16px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  borderBottom: '1px solid var(--cc-border)',
-                }}
-              >
-                <span
-                  style={{
-                    fontSize: 16,
-                    fontWeight: 600,
-                    color: 'var(--cc-text)',
-                  }}
-                >
-                  Code Editor
-                </span>
-                <select
-                  value={language}
-                  onChange={(e) => setLanguage(e.target.value)}
-                  className="cc-select"
-                >
-                  {LANGUAGES.map((lang) => (
-                    <option key={lang.value} value={lang.value}>
-                      {lang.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <textarea
-                value={currentCode}
-                onChange={(e) => handleCodeChange(e.target.value)}
-                spellCheck={false}
-                className="coding-editor-area"
-              />
-
-              <div
-                style={{
-                  padding: 16,
-                  display: 'flex',
-                  justifyContent: 'flex-end',
-                  gap: 12,
-                  borderTop: '1px solid var(--cc-border)',
-                }}
-              >
-                <button
-                  type="button"
-                  disabled={running || submitting}
-                  onClick={handleRunCode}
-                  className="cc-btn cc-btn--outline cc-btn--lg"
-                >
-                  {running ? 'Running...' : 'Run Code'}
-                </button>
-                <button
-                  type="button"
-                  disabled={running || submitting}
-                  onClick={handleSubmitProblem}
-                  className="cc-btn cc-btn--blue cc-btn--lg"
-                >
-                  {submitting ? 'Submitting...' : 'Submit Code'}
-                </button>
-              </div>
-            </div>
-
-            <div
-              className="cc-card"
-              style={{
-                padding: 24,
-                minHeight: 200,
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                gap: 12,
-              }}
-            >
-              <div>
+          {samples.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {samples.map((tc, idx) => (
                 <div
+                  key={tc.testCaseId}
                   style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
+                    background: '#0f172a',
+                    border: '1px solid #1e293b',
+                    borderRadius: 6,
+                    padding: 14,
+                    fontSize: 13,
                   }}
                 >
-                  <h2
-                    style={{
-                      fontSize: 16,
-                      fontWeight: 600,
-                      color: 'var(--cc-text)',
-                    }}
-                  >
-                    Program output
-                  </h2>
-                  <span
-                    style={{
-                      fontSize: 12,
-                      fontWeight: 500,
-                      color: 'var(--cc-muted)',
-                    }}
-                  >
-                    {executionResult?.executionStatus || 'Not run'}
-                  </span>
-                </div>
-
-                {error && (
-                  <p className="error" role="alert" style={{ marginTop: 10 }}>
-                    {error}
-                  </p>
-                )}
-
-                {!error && !executionResult && (
-                  <p
-                    style={{
-                      marginTop: 10,
-                      fontSize: 13,
-                      color: 'var(--cc-muted)',
-                    }}
-                  >
-                    Click Run Code to test against sample cases or Submit Code
-                    to evaluate all test cases.
-                  </p>
-                )}
-
-                {executionResult?.results?.length > 0 && (
                   <div
                     style={{
-                      marginTop: 12,
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 8,
+                      fontWeight: 600,
+                      color: '#94a3b8',
+                      marginBottom: 8,
                     }}
                   >
-                    {executionResult.results.map((r) => (
-                      <div
-                        key={r.caseNumber}
-                        className="cc-card--soft"
-                        style={{ padding: '10px 12px', fontSize: 13 }}
-                      >
-                        <div
-                          style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            fontWeight: 600,
-                          }}
-                        >
-                          <span>
-                            Case #{r.caseNumber}
-                            {r.hidden ? ' (Hidden)' : ''}
-                          </span>
-                          <span
-                            style={{
-                              color: r.passed
-                                ? 'var(--cc-green-accent)'
-                                : '#dc2626',
-                            }}
-                          >
-                            {r.status}
-                          </span>
-                        </div>
-                        {!r.hidden && (
-                          <div
-                            style={{ marginTop: 4, color: 'var(--cc-muted)' }}
-                          >
-                            Expected: <code>{r.expectedOutput}</code> · Output:{' '}
-                            <code>{r.actualOutput || '(empty)'}</code>
-                          </div>
-                        )}
-                        {r.stderr && (
-                          <pre
-                            style={{
-                              marginTop: 6,
-                              color: '#dc2626',
-                              whiteSpace: 'pre-wrap',
-                              fontSize: 12,
-                            }}
-                          >
-                            {r.stderr}
-                          </pre>
-                        )}
-                      </div>
-                    ))}
+                    Example {idx + 1}
                   </div>
-                )}
-              </div>
+                  <div style={{ color: '#e2e8f0' }}>
+                    <strong>Input:</strong>{' '}
+                    <code style={{ color: '#93c5fd' }}>
+                      {tc.inputData.replace(/\n/g, ' | ')}
+                    </code>
+                  </div>
+                  <div style={{ marginTop: 4, color: '#e2e8f0' }}>
+                    <strong>Output:</strong>{' '}
+                    <code style={{ color: '#86efac' }}>
+                      {tc.expectedOutput}
+                    </code>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
 
-              <div
+        {/* Right Pane: Monaco Editor (top) + Tabbed Console (bottom) */}
+        <section
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+            minHeight: 0,
+          }}
+        >
+          {/* Editor Card */}
+          <div
+            style={{
+              flex: '1 1 62%',
+              minHeight: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              background: '#1e1e1e',
+              border: '1px solid #1f2937',
+              borderRadius: 8,
+              overflow: 'hidden',
+            }}
+          >
+            <div
+              style={{
+                height: 42,
+                padding: '0 12px',
+                background: '#111827',
+                borderBottom: '1px solid #1f2937',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexShrink: 0,
+              }}
+            >
+              <select
+                value={language}
+                onChange={(e) => setLanguage(e.target.value)}
                 style={{
-                  background: 'var(--cc-bg)',
-                  borderRadius: 6,
-                  padding: 12,
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
+                  background: '#1f2937',
+                  color: '#f8fafc',
+                  border: '1px solid #374151',
+                  borderRadius: 5,
+                  padding: '4px 10px',
                   fontSize: 13,
+                  fontWeight: 500,
                 }}
               >
-                <span style={{ fontWeight: 600, color: 'var(--cc-text)' }}>
-                  Test case results
-                </span>
-                <div style={{ display: 'flex', gap: 16, fontWeight: 500 }}>
-                  <span style={{ color: 'var(--cc-green-accent)' }}>
-                    Passed: {passedCount}
-                  </span>
-                  <span style={{ color: 'var(--cc-muted)' }}>
-                    Failed: {failedCount}
-                  </span>
-                </div>
-              </div>
+                {LANGUAGES.map((lang) => (
+                  <option key={lang.value} value={lang.value}>
+                    {lang.label}
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                onClick={handleResetCode}
+                style={{
+                  background: 'transparent',
+                  color: '#94a3b8',
+                  border: '1px solid #374151',
+                  borderRadius: 5,
+                  padding: '4px 10px',
+                  fontSize: 12,
+                  cursor: 'pointer',
+                }}
+              >
+                Reset
+              </button>
             </div>
-          </section>
-        </div>
+
+            <div style={{ flex: 1, minHeight: 0 }}>
+              <Editor
+                height="100%"
+                language={language}
+                theme="vs-dark"
+                value={currentCode}
+                onChange={handleCodeChange}
+                options={{
+                  fontSize: 14,
+                  minimap: { enabled: false },
+                  scrollBeyondLastLine: false,
+                  automaticLayout: true,
+                  tabSize: 2,
+                  padding: { top: 12, bottom: 12 },
+                }}
+              />
+            </div>
+          </div>
+
+          {/* Console / Testcase Card */}
+          <div
+            style={{
+              flex: '0 0 38%',
+              minHeight: 190,
+              display: 'flex',
+              flexDirection: 'column',
+              background: '#111827',
+              border: '1px solid #1f2937',
+              borderRadius: 8,
+              overflow: 'hidden',
+            }}
+          >
+            <div
+              style={{
+                height: 40,
+                padding: '0 14px',
+                borderBottom: '1px solid #1f2937',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexShrink: 0,
+              }}
+            >
+              <div style={{ display: 'flex', gap: 16 }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConsoleTab('cases')
+                    setActiveCaseIdx(0)
+                  }}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: consoleTab === 'cases' ? '#f8fafc' : '#64748b',
+                    fontSize: 13,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    borderBottom:
+                      consoleTab === 'cases'
+                        ? '2px solid #3b82f6'
+                        : '2px solid transparent',
+                    padding: '9px 0',
+                  }}
+                >
+                  Testcase
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConsoleTab('result')
+                    setActiveCaseIdx(0)
+                  }}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: consoleTab === 'result' ? '#f8fafc' : '#64748b',
+                    fontSize: 13,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    borderBottom:
+                      consoleTab === 'result'
+                        ? '2px solid #3b82f6'
+                        : '2px solid transparent',
+                    padding: '9px 0',
+                  }}
+                >
+                  Test Result
+                </button>
+              </div>
+
+              {executionResult && (
+                <span
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 700,
+                    color:
+                      executionResult.executionStatus === 'ACCEPTED'
+                        ? '#4ade80'
+                        : '#f87171',
+                  }}
+                >
+                  {executionResult.executionStatus} (
+                  {executionResult.passedCount}/{executionResult.totalCount})
+                </span>
+              )}
+            </div>
+
+            <div style={{ flex: 1, padding: 14, overflowY: 'auto' }}>
+              {consoleTab === 'cases' ? (
+                samples.length > 0 && activeSample ? (
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 10,
+                    }}
+                  >
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      {samples.map((tc, idx) => (
+                        <button
+                          key={tc.testCaseId}
+                          type="button"
+                          onClick={() => setActiveCaseIdx(idx)}
+                          style={{
+                            padding: '4px 10px',
+                            borderRadius: 6,
+                            border: 'none',
+                            background:
+                              idx === activeCaseIdx ? '#1f2937' : 'transparent',
+                            color:
+                              idx === activeCaseIdx ? '#f8fafc' : '#94a3b8',
+                            fontSize: 12,
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Case {idx + 1}
+                        </button>
+                      ))}
+                    </div>
+                    <div
+                      style={{
+                        background: '#0f172a',
+                        padding: 10,
+                        borderRadius: 6,
+                        fontSize: 13,
+                      }}
+                    >
+                      <div style={{ color: '#94a3b8', fontSize: 11 }}>
+                        Input
+                      </div>
+                      <pre style={{ marginTop: 4, color: '#e2e8f0' }}>
+                        {activeSample.inputData}
+                      </pre>
+                    </div>
+                    <div
+                      style={{
+                        background: '#0f172a',
+                        padding: 10,
+                        borderRadius: 6,
+                        fontSize: 13,
+                      }}
+                    >
+                      <div style={{ color: '#94a3b8', fontSize: 11 }}>
+                        Expected Output
+                      </div>
+                      <pre style={{ marginTop: 4, color: '#86efac' }}>
+                        {activeSample.expectedOutput}
+                      </pre>
+                    </div>
+                  </div>
+                ) : (
+                  <p style={{ fontSize: 13, color: '#94a3b8' }}>
+                    No sample test cases available.
+                  </p>
+                )
+              ) : error ? (
+                <p style={{ fontSize: 13, color: '#f87171' }}>{error}</p>
+              ) : !executionResult ? (
+                <p style={{ fontSize: 13, color: '#94a3b8' }}>
+                  Run or Submit your code to see test results here.
+                </p>
+              ) : (
+                <div
+                  style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
+                >
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    {resultCases.map((r, idx) => (
+                      <button
+                        key={r.caseNumber}
+                        type="button"
+                        onClick={() => setActiveCaseIdx(idx)}
+                        style={{
+                          padding: '4px 10px',
+                          borderRadius: 6,
+                          border:
+                            idx === activeCaseIdx
+                              ? '1px solid #475569'
+                              : '1px solid transparent',
+                          background: '#1f2937',
+                          color: r.passed ? '#4ade80' : '#f87171',
+                          fontSize: 12,
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        ● Case {r.caseNumber}
+                        {r.hidden ? ' (Hidden)' : ''}
+                      </button>
+                    ))}
+                  </div>
+
+                  {activeResult && (
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 8,
+                        fontSize: 13,
+                      }}
+                    >
+                      {activeResult.stderr && (
+                        <pre
+                          style={{
+                            background: '#450a0a',
+                            color: '#fecaca',
+                            padding: 10,
+                            borderRadius: 6,
+                            whiteSpace: 'pre-wrap',
+                            fontSize: 12,
+                          }}
+                        >
+                          {activeResult.stderr}
+                        </pre>
+                      )}
+                      {!activeResult.hidden && (
+                        <>
+                          <div
+                            style={{
+                              background: '#0f172a',
+                              padding: 10,
+                              borderRadius: 6,
+                            }}
+                          >
+                            <div style={{ color: '#94a3b8', fontSize: 11 }}>
+                              Output
+                            </div>
+                            <pre style={{ marginTop: 4, color: '#e2e8f0' }}>
+                              {activeResult.actualOutput || '(empty)'}
+                            </pre>
+                          </div>
+                          <div
+                            style={{
+                              background: '#0f172a',
+                              padding: 10,
+                              borderRadius: 6,
+                            }}
+                          >
+                            <div style={{ color: '#94a3b8', fontSize: 11 }}>
+                              Expected
+                            </div>
+                            <pre style={{ marginTop: 4, color: '#86efac' }}>
+                              {activeResult.expectedOutput}
+                            </pre>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
       </div>
     </div>
   )
