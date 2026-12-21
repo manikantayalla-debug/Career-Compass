@@ -19,6 +19,7 @@ export default function BaselineMcqAssessment() {
   const [result, setResult] = useState(null)
   const [currentIndex, setCurrentIndex] = useState(0)
   const [answers, setAnswers] = useState({})
+  const [viewedIds, setViewedIds] = useState([])
   const [timeLeftMs, setTimeLeftMs] = useState(20 * 60 * 1000)
   const [loading, setLoading] = useState(true)
   const [wantsToStart, setWantsToStart] = useState(false)
@@ -111,12 +112,21 @@ export default function BaselineMcqAssessment() {
         }
         if (latestRes.ok) {
           const latest = await latestRes.json()
-          if (
-            !cancelled &&
-            latest.hasAssessment &&
-            latest.status === 'IN_PROGRESS'
-          ) {
-            setHasInProgress(true)
+          if (!cancelled && latest.hasAssessment) {
+            if (latest.status === 'IN_PROGRESS') {
+              setHasInProgress(true)
+            } else if (
+              latest.codingScore == null ||
+              Number(latest.codingScore) === 0
+            ) {
+              const resultRes = await fetch(
+                `/api/assessments/${latest.assessmentId}/result`,
+                { headers }
+              )
+              if (resultRes.ok && !cancelled) {
+                setResult(await resultRes.json())
+              }
+            }
           }
         }
       } catch {
@@ -166,6 +176,9 @@ export default function BaselineMcqAssessment() {
       }
       setSession(data)
       setAnswers(data.savedAnswers || {})
+      if (data.questions?.length > 0) {
+        setViewedIds([data.questions[0].questionId])
+      }
       if (data.expiresAt) {
         setTimeLeftMs(
           Math.max(0, new Date(data.expiresAt).getTime() - Date.now())
@@ -192,6 +205,19 @@ export default function BaselineMcqAssessment() {
     return () => window.clearInterval(timerId)
   }, [session, proctor.proctorReady, result, submitToBackend])
 
+  // Warn user before accidental page refresh/close during active assessment
+  useEffect(() => {
+    if (!session || !proctor.proctorReady || result || submitting) return
+
+    function handleBeforeUnload(e) {
+      e.preventDefault()
+      e.returnValue = ''
+    }
+
+    window.addEventListener('beforeunload', handleBeforeUnload)
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload)
+  }, [session, proctor.proctorReady, result, submitting])
+
   async function handleSelectOption(questionId, optionId) {
     setAnswers((prev) => ({ ...prev, [questionId]: optionId }))
     if (!session?.assessmentId) return
@@ -214,16 +240,26 @@ export default function BaselineMcqAssessment() {
     }
   }
 
+  function goToQuestion(index) {
+    setCurrentIndex(index)
+    const targetQ = session?.questions?.[index]
+    if (targetQ) {
+      setViewedIds((prev) =>
+        prev.includes(targetQ.questionId) ? prev : [...prev, targetQ.questionId]
+      )
+    }
+  }
+
   function handlePrevious() {
     if (currentIndex > 0) {
-      setCurrentIndex(currentIndex - 1)
+      goToQuestion(currentIndex - 1)
     }
   }
 
   function handleNext() {
     if (!session) return
     if (currentIndex + 1 < session.questions.length) {
-      setCurrentIndex(currentIndex + 1)
+      goToQuestion(currentIndex + 1)
     } else {
       submitToBackend(session.assessmentId, false)
     }
@@ -297,6 +333,46 @@ export default function BaselineMcqAssessment() {
                 </div>
               </div>
             </div>
+
+            {result.breakdown?.length > 0 && (
+              <div style={{ marginTop: 20 }}>
+                <h2
+                  style={{
+                    fontSize: 14,
+                    fontWeight: 600,
+                    color: 'var(--cc-text)',
+                    marginBottom: 10,
+                  }}
+                >
+                  Topic / Technology Breakdown
+                </h2>
+                <div
+                  style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+                >
+                  {result.breakdown.map((item) => (
+                    <div
+                      key={item.technologyName}
+                      className="cc-card--soft"
+                      style={{
+                        padding: '10px 14px',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        fontSize: 14,
+                      }}
+                    >
+                      <span style={{ fontWeight: 500 }}>
+                        {item.technologyName}
+                      </span>
+                      <span style={{ color: 'var(--cc-muted)' }}>
+                        {item.correctCount}/{item.totalCount} ({item.percentage}
+                        %)
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div style={{ display: 'flex', gap: 12, marginTop: 24 }}>
               <button
@@ -737,17 +813,19 @@ export default function BaselineMcqAssessment() {
                 const num = index + 1
                 const isCurrent = num === questionNumber
                 const isAnswered = Boolean(answers[q.questionId])
+                const isViewed = viewedIds.includes(q.questionId)
 
                 let buttonClass = 'mcq-nav-num'
                 if (isCurrent) buttonClass += ' current'
                 else if (isAnswered) buttonClass += ' answered'
+                else if (isViewed) buttonClass += ' viewed'
 
                 return (
                   <button
                     key={q.questionId}
                     type="button"
                     className={buttonClass}
-                    onClick={() => setCurrentIndex(index)}
+                    onClick={() => goToQuestion(index)}
                   >
                     {num}
                   </button>
@@ -769,6 +847,13 @@ export default function BaselineMcqAssessment() {
                   style={{ background: 'var(--cc-green-accent)' }}
                 />
                 <span>Answered</span>
+              </div>
+              <div className="mcq-legend-item">
+                <span
+                  className="mcq-swatch"
+                  style={{ background: '#f59e0b' }}
+                />
+                <span>Viewed</span>
               </div>
               <div className="mcq-legend-item">
                 <span
