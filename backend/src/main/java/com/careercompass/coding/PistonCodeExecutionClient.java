@@ -40,33 +40,78 @@ public class PistonCodeExecutionClient implements CodeExecutionClient {
                     .retrieve()
                     .body(PistonExecuteResponse.class);
 
-            if (response == null || response.run() == null) {
-                throw new SandboxUnavailableException("Empty response from Piston sandbox at " + pistonUrl, null);
-            }
-
-            if (response.compile() != null && response.compile().code() != 0) {
-                String compileErr = response.compile().stderr() != null
-                                && !response.compile().stderr().isBlank()
-                        ? response.compile().stderr()
-                        : response.compile().output();
-                return new ExecutionOutcome(
-                        "COMPILE_ERROR",
-                        "",
-                        safeString(compileErr),
-                        response.compile().code());
-            }
-
-            PistonStage run = response.run();
-            String status = run.code() == 0 ? "ACCEPTED" : "RUNTIME_ERROR";
-            return new ExecutionOutcome(status, safeString(run.stdout()), safeString(run.stderr()), run.code());
+            return mapResponse(response, pistonUrl);
         } catch (RestClientResponseException ex) {
             throw new IllegalArgumentException(
-                    "Piston rejected execution (" + ex.getStatusCode() + "): " + ex.getResponseBodyAsString());
+                    "Code execution failed (" + ex.getStatusCode() + "): " + ex.getResponseBodyAsString());
         } catch (RestClientException ex) {
             throw new SandboxUnavailableException(
                     "Code execution sandbox (Piston) is unavailable at " + pistonUrl + " (" + ex.getMessage() + ")",
                     ex);
         }
+    }
+
+    static ExecutionOutcome mapResponse(PistonExecuteResponse response, String pistonUrl) {
+        if (response == null || response.run() == null) {
+            throw new SandboxUnavailableException("Empty response from Piston sandbox at " + pistonUrl, null);
+        }
+
+        if (response.compile() != null
+                && (response.compile().code() == null || response.compile().code() != 0)) {
+            String rawCompile = safeString(response.compile().stderr()).isEmpty()
+                    ? safeString(response.compile().output())
+                    : safeString(response.compile().stderr());
+            String friendlyCompile = rawCompile.isEmpty()
+                    ? "Compilation failed. Please check your syntax and types."
+                    : "Compilation Error:\n" + rawCompile;
+            int compileCode =
+                    response.compile().code() != null ? response.compile().code() : -1;
+            return new ExecutionOutcome("COMPILE_ERROR", "", friendlyCompile, compileCode);
+        }
+
+        PistonStage run = response.run();
+        String rawStdout = safeString(run.stdout());
+        String rawStderr = safeString(run.stderr());
+        String lowerStderr = rawStderr.toLowerCase(Locale.ROOT);
+
+        if ("TO".equalsIgnoreCase(run.status())
+                || "SIGKILL".equalsIgnoreCase(run.signal())
+                || "SIGXCPU".equalsIgnoreCase(run.signal())
+                || rawStderr.contains("Sandbox keeper received fatal signal")) {
+            return new ExecutionOutcome(
+                    "TIME_LIMIT_EXCEEDED",
+                    rawStdout,
+                    "Time Limit Exceeded: your code took too long to finish (check for infinite loops).",
+                    -1);
+        }
+
+        if ("SIGSEGV".equalsIgnoreCase(run.signal())
+                || lowerStderr.contains("memoryerror")
+                || lowerStderr.contains("outofmemoryerror")
+                || lowerStderr.contains("heap out of memory")) {
+            return new ExecutionOutcome(
+                    "MEMORY_LIMIT_EXCEEDED",
+                    rawStdout,
+                    "Memory Limit Exceeded: your code used more memory than allowed.",
+                    -1);
+        }
+
+        if (run.code() == null) {
+            return new ExecutionOutcome(
+                    "TIME_LIMIT_EXCEEDED",
+                    rawStdout,
+                    "Time Limit Exceeded: your code was stopped before finishing.",
+                    -1);
+        }
+
+        if (run.code() == 0) {
+            return new ExecutionOutcome("ACCEPTED", rawStdout, rawStderr, 0);
+        }
+
+        String friendlyRuntime = rawStderr.isEmpty()
+                ? "Runtime Error (exit code " + run.code() + "): your program crashed before finishing."
+                : rawStderr;
+        return new ExecutionOutcome("RUNTIME_ERROR", rawStdout, friendlyRuntime, run.code());
     }
 
     private static LanguageSpec resolveLanguage(String language) {
@@ -90,7 +135,7 @@ public class PistonCodeExecutionClient implements CodeExecutionClient {
 
     record PistonExecuteRequest(String language, String version, List<PistonFile> files, String stdin) {}
 
-    record PistonStage(String stdout, String stderr, String output, int code) {}
+    record PistonStage(String stdout, String stderr, String output, Integer code, String signal, String status) {}
 
     record PistonExecuteResponse(PistonStage compile, PistonStage run) {}
 }
