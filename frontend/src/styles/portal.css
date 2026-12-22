@@ -577,6 +577,10 @@
   border: 1px solid rgba(59, 130, 246, 0.32);
 }
 
+[data-theme='dark'] .portal-nav-item.active .portal-nav-icon {
+  filter: brightness(0) invert(1);
+}
+
 [data-theme='dark'] .portal-profile-menu {
   box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45);
 }
