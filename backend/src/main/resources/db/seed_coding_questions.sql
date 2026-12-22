@@ -66,7 +66,7 @@ inserted_questions AS (
            'java', E'class Solution {\n  public static int[] twoSum(int[] nums, int target) {\n    // Write your code here\n    return new int[]{-1};\n  }\n}\n',
            '__driver_python', E'{{USER_CODE}}\n\nn, target = map(int, input().split())\nnums = list(map(int, input().split()))\nres = two_sum(nums, target)\nprint(" ".join(map(str, res)))\n',
            '__driver_javascript', E'{{USER_CODE}}\n\nconst fs = require("fs");\nconst tokens = fs.readFileSync(0, "utf8").trim().split(/\\s+/).map(Number);\nconst n = tokens[0], target = tokens[1], nums = tokens.slice(2, 2 + n);\nconsole.log(twoSum(nums, target).join(" "));\n',
-           '__driver_java', E'import java.util.*;\n{{USER_CODE}}\npublic class Main {\n  public static void main(String[] args) {\n    Scanner sc = new Scanner(System.in);\n    int n = sc.nextInt();\n    int target = sc.nextInt();\n    int[] nums = new int[n];\n    for (int i = 0; i < n; i++) nums[i] = sc.nextInt();\n    int[] res = Solution.twoSum(nums, target);\n    StringBuilder sb = new StringBuilder();\n    for (int i = 0; i < res.length; i++) {\n      if (i > 0) sb.append(" ");\n      sb.append(res[i]);\n    }\n    System.out.println(sb.toString());\n  }\n}\n'
+           '__driver_java', E'import java.util.*;\n{{USER_CODE}}\npublic class Main {\n  public static void main(String[] args) {\n    Scanner sc = new Scanner(System.in);\n    int n = sc.nextInt();\n    int target = sc.nextInt();\n    int[] nums = new int[n];\n    for (int i = 0; i < n; i++) nums[i] = sc.nextInt();\n    int[] res = Solution.twoSum(nums, target);\n    if (res == null || res.length == 0) res = new int[]{-1};\n    StringBuilder sb = new StringBuilder();\n    for (int i = 0; i < res.length; i++) {\n      if (i > 0) sb.append(" ");\n      sb.append(res[i]);\n    }\n    System.out.println(sb.toString());\n  }\n}\n'
          )),
 
         ('Java Backend Developer', 'Core Java', 'Java Streams & Map/Set',
@@ -110,20 +110,33 @@ FROM inserted_questions iq
 JOIN (VALUES
     ('Even or Odd', '4', 'Even', false),
     ('Even or Odd', '7', 'Odd', false),
-    ('Even or Odd', '0', 'Even', true),
+    ('Even or Odd', '0', 'Even', false),
     ('Even or Odd', '-13', 'Odd', true),
+    ('Even or Odd', '100000', 'Even', true),
 
     ('Sum of Array Elements', E'4\n1 2 3 4', '10', false),
-    ('Sum of Array Elements', E'3\n10 -2 5', '13', true),
+    ('Sum of Array Elements', E'3\n10 -2 5', '13', false),
+    ('Sum of Array Elements', E'1\n42', '42', false),
+    ('Sum of Array Elements', E'5\n-5 -10 0 10 5', '0', true),
+    ('Sum of Array Elements', E'4\n100 200 300 400', '1000', true),
 
     ('Two Sum Indices', E'4 9\n2 7 11 15', '0 1', false),
-    ('Two Sum Indices', E'3 6\n3 2 4', '1 2', true),
+    ('Two Sum Indices', E'3 6\n3 2 4', '1 2', false),
+    ('Two Sum Indices', E'2 6\n3 3', '0 1', false),
+    ('Two Sum Indices', E'4 10\n1 5 5 9', '0 3', true),
+    ('Two Sum Indices', E'3 100\n1 2 3', '-1', true),
 
     ('Reverse a String', 'career', 'reerac', false),
-    ('Reverse a String', 'Java21', '12avaJ', true),
+    ('Reverse a String', 'Java21', '12avaJ', false),
+    ('Reverse a String', 'madam', 'madam', false),
+    ('Reverse a String', 'Compass', 'ssapmoC', true),
+    ('Reverse a String', 'abc123', '321cba', true),
 
     ('Count Vowels', 'CareerCompass', '4', false),
-    ('Count Vowels', 'AEIOUxyz', '5', true)
+    ('Count Vowels', 'AEIOUxyz', '5', false),
+    ('Count Vowels', 'rhythm', '0', false),
+    ('Count Vowels', 'OpenAI', '4', true),
+    ('Count Vowels', 'SpringBoot', '3', true)
 ) AS tc(title, input_data, expected_output, is_hidden)
 ON iq.title = tc.title;
 

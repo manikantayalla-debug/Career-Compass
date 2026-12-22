@@ -56,4 +56,40 @@ class PistonCodeExecutionClientTest {
         assertEquals("RUNTIME_ERROR", outcome.status());
         assertTrue(outcome.stderr().contains("exit code 1"));
     }
+
+    @Test
+    void mapResponse_stripsSandboxPathFromRuntimeError() {
+        PistonExecuteResponse response = new PistonExecuteResponse(
+                null,
+                new PistonStage(
+                        "",
+                        "Traceback (most recent call last):\n  File \"/box/submission/main.py\", line 4, in <module>\nNameError: name 'x' is not defined",
+                        "",
+                        1,
+                        null,
+                        "RE"));
+
+        CodeExecutionClient.ExecutionOutcome outcome =
+                PistonCodeExecutionClient.mapResponse(response, "http://localhost:2000");
+
+        assertEquals("RUNTIME_ERROR", outcome.status());
+        assertTrue(outcome.stderr().startsWith("Runtime Error:"));
+        assertTrue(outcome.stderr().contains("main.py"));
+        assertTrue(!outcome.stderr().contains("/box/submission/"));
+    }
+
+    @Test
+    void mapResponse_formatsCommonRuntimeMistakesFriendly() {
+        PistonExecuteResponse divZero = new PistonExecuteResponse(
+                null, new PistonStage("", "ZeroDivisionError: division by zero", "", 1, null, "RE"));
+        assertTrue(PistonCodeExecutionClient.mapResponse(divZero, "http://localhost:2000")
+                .stderr()
+                .startsWith("Division by Zero Error"));
+
+        PistonExecuteResponse indexErr = new PistonExecuteResponse(
+                null, new PistonStage("", "java.lang.ArrayIndexOutOfBoundsException: Index 5", "", 1, null, "RE"));
+        assertTrue(PistonCodeExecutionClient.mapResponse(indexErr, "http://localhost:2000")
+                .stderr()
+                .startsWith("Index Out of Bounds Error"));
+    }
 }

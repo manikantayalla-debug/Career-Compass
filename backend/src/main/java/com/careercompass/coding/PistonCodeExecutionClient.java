@@ -61,9 +61,10 @@ public class PistonCodeExecutionClient implements CodeExecutionClient {
             String rawCompile = safeString(response.compile().stderr()).isEmpty()
                     ? safeString(response.compile().output())
                     : safeString(response.compile().stderr());
-            String friendlyCompile = rawCompile.isEmpty()
+            String cleanedCompile = rawCompile.replace("/box/submission/", "").trim();
+            String friendlyCompile = cleanedCompile.isEmpty()
                     ? "Compilation failed. Please check your syntax and types."
-                    : "Compilation Error:\n" + rawCompile;
+                    : "Compilation Error:\n" + cleanedCompile;
             int compileCode =
                     response.compile().code() != null ? response.compile().code() : -1;
             return new ExecutionOutcome("COMPILE_ERROR", "", friendlyCompile, compileCode);
@@ -108,10 +109,37 @@ public class PistonCodeExecutionClient implements CodeExecutionClient {
             return new ExecutionOutcome("ACCEPTED", rawStdout, rawStderr, 0);
         }
 
-        String friendlyRuntime = rawStderr.isEmpty()
-                ? "Runtime Error (exit code " + run.code() + "): your program crashed before finishing."
-                : rawStderr;
+        String friendlyRuntime = formatRuntimeError(rawStderr, run.code());
         return new ExecutionOutcome("RUNTIME_ERROR", rawStdout, friendlyRuntime, run.code());
+    }
+
+    private static String formatRuntimeError(String rawStderr, int exitCode) {
+        if (rawStderr.isEmpty()) {
+            return "Runtime Error (exit code " + exitCode + "): your program crashed before finishing.";
+        }
+        String cleaned = rawStderr.replace("/box/submission/", "").trim();
+        String lower = cleaned.toLowerCase(Locale.ROOT);
+
+        if (lower.contains("recursionerror")
+                || lower.contains("stackoverflowerror")
+                || lower.contains("maximum call stack")) {
+            return "Stack Overflow / Recursion Limit Exceeded (check your base case).\n" + cleaned;
+        }
+        if (lower.contains("zerodivisionerror") || lower.contains("/ by zero")) {
+            return "Division by Zero Error (check your divisor before dividing).\n" + cleaned;
+        }
+        if (lower.contains("indexerror") || lower.contains("indexoutofboundsexception")) {
+            return "Index Out of Bounds Error (check your array or string indices).\n" + cleaned;
+        }
+        if (lower.contains("nullpointerexception")
+                || lower.contains("cannot read properties of null")
+                || lower.contains("cannot read properties of undefined")) {
+            return "Null / Undefined Reference Error (check for null or missing values).\n" + cleaned;
+        }
+        if (lower.contains("syntaxerror") || lower.contains("indentationerror")) {
+            return "Syntax Error (check your indentation, brackets, or quotes):\n" + cleaned;
+        }
+        return "Runtime Error:\n" + cleaned;
     }
 
     private static LanguageSpec resolveLanguage(String language) {
