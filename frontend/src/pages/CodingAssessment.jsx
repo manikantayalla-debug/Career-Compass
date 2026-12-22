@@ -11,6 +11,15 @@ const LANGUAGES = [
   { label: 'Java 15', value: 'java' },
 ]
 
+const CODING_DURATION_MS = 30 * 60 * 1000
+
+function formatCountdown(msRemaining) {
+  const totalSeconds = Math.max(0, Math.floor(msRemaining / 1000))
+  const minutes = Math.floor(totalSeconds / 60)
+  const seconds = totalSeconds % 60
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+}
+
 export default function CodingAssessment() {
   const navigate = useNavigate()
   const [wantsToStart, setWantsToStart] = useState(false)
@@ -24,6 +33,8 @@ export default function CodingAssessment() {
   const [executionResult, setExecutionResult] = useState(null)
   const [consoleTab, setConsoleTab] = useState('cases')
   const [activeCaseIdx, setActiveCaseIdx] = useState(0)
+  const [timeLeftMs, setTimeLeftMs] = useState(CODING_DURATION_MS)
+  const [showExitConfirm, setShowExitConfirm] = useState(false)
   const [finished, setFinished] = useState(false)
   const [error, setError] = useState('')
 
@@ -170,11 +181,33 @@ export default function CodingAssessment() {
     setSubmitting(false)
   }
 
-  function handleFinishCoding() {
+  const handleFinishCoding = useCallback(async () => {
     proctor.stopProctoring()
     setFinished(true)
+    if (session?.assessmentId) {
+      const token = localStorage.getItem('cc_token')
+      await fetch(`/api/coding/${session.assessmentId}/finish`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      }).catch(() => {})
+    }
     navigate('/')
-  }
+  }, [proctor, session, navigate])
+
+  useEffect(() => {
+    if (!session || !proctor.proctorReady || finished) return
+    const targetTime = Date.now() + CODING_DURATION_MS
+    const timerId = window.setInterval(() => {
+      const remaining = Math.max(0, targetTime - Date.now())
+      setTimeLeftMs(remaining)
+      if (remaining === 0) {
+        window.clearInterval(timerId)
+        handleFinishCoding()
+      }
+    }, 1000)
+
+    return () => window.clearInterval(timerId)
+  }, [session, proctor.proctorReady, finished, handleFinishCoding])
 
   if (finished) {
     return null
@@ -344,6 +377,58 @@ export default function CodingAssessment() {
         overflow: 'hidden',
       }}
     >
+      {showExitConfirm && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 999,
+            background: 'rgba(15, 23, 42, 0.8)',
+            backdropFilter: 'blur(4px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 24,
+          }}
+        >
+          <div
+            className="cc-card"
+            style={{ padding: 28, maxWidth: 440, textAlign: 'center' }}
+          >
+            <h2 className="cc-section-title">Finish Coding Assessment?</h2>
+            <p className="portal-subtitle" style={{ marginTop: 8 }}>
+              Make sure you clicked <strong>Submit</strong> on all problems you
+              solved before exiting.
+            </p>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'center',
+                gap: 12,
+                marginTop: 22,
+              }}
+            >
+              <button
+                type="button"
+                className="cc-btn cc-btn--outline"
+                onClick={() => setShowExitConfirm(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="cc-btn cc-btn--navy"
+                onClick={handleFinishCoding}
+              >
+                Confirm &amp; Exit
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {proctor.lockedReason && (
         <div
           role="dialog"
@@ -471,6 +556,18 @@ export default function CodingAssessment() {
               borderRadius: 999,
               fontSize: 12,
               fontWeight: 600,
+              background: '#1f2937',
+              color: timeLeftMs < 5 * 60 * 1000 ? '#fca5a5' : '#e2e8f0',
+            }}
+          >
+            Time: {formatCountdown(timeLeftMs)}
+          </span>
+          <span
+            style={{
+              padding: '4px 10px',
+              borderRadius: 999,
+              fontSize: 12,
+              fontWeight: 600,
               background: proctor.strikeCount > 0 ? '#78350f' : '#1f2937',
               color: proctor.strikeCount > 0 ? '#fde68a' : '#94a3b8',
             }}
@@ -513,7 +610,7 @@ export default function CodingAssessment() {
           </button>
           <button
             type="button"
-            onClick={handleFinishCoding}
+            onClick={() => setShowExitConfirm(true)}
             style={{
               padding: '7px 14px',
               borderRadius: 6,
