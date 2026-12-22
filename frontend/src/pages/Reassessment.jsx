@@ -70,7 +70,7 @@ export default function Reassessment() {
           <p
             style={{
               fontSize: 13,
-              color: '#64748b',
+              color: 'var(--cc-muted)',
               lineHeight: 1.6,
               marginBottom: 18,
             }}
@@ -93,7 +93,7 @@ export default function Reassessment() {
           <p
             style={{
               fontSize: 13,
-              color: '#64748b',
+              color: 'var(--cc-muted)',
               lineHeight: 1.6,
               marginBottom: 18,
             }}

@@ -138,7 +138,7 @@ export default function SkillGap() {
             <h2 style={{ fontSize: 18, fontWeight: 600, marginBottom: 4 }}>
               Skill Breakdown
             </h2>
-            <p style={{ fontSize: 13, color: '#64748b' }}>
+            <p style={{ fontSize: 13, color: 'var(--cc-muted)' }}>
               Focus on high-priority gaps first to raise your readiness score.
             </p>
           </div>
@@ -154,7 +154,7 @@ export default function SkillGap() {
               style={{
                 padding: 16,
                 borderRadius: 8,
-                border: '1px solid #e2e8f0',
+                border: '1px solid var(--cc-border)',
                 display: 'grid',
                 gap: 8,
               }}
@@ -178,7 +178,7 @@ export default function SkillGap() {
                   display: 'flex',
                   justifyContent: 'space-between',
                   fontSize: 12,
-                  color: '#64748b',
+                  color: 'var(--cc-muted)',
                 }}
               >
                 <span>Current: {item.current}%</span>
