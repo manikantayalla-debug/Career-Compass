@@ -96,7 +96,7 @@ export default function ResultsProgress() {
                 }}
               >
                 <span>{topic.name}</span>
-                <span style={{ color: '#475569' }}>
+                <span style={{ color: 'var(--cc-muted)' }}>
                   Baseline: {topic.baseline}% · Latest: {topic.latest}%
                 </span>
               </div>

@@ -367,7 +367,7 @@ export default function CodingAssessment() {
               maxWidth: 500,
               textAlign: 'center',
               borderColor: '#ef4444',
-              background: '#fef2f2',
+              background: 'var(--cc-red-bg)',
             }}
           >
             <StatusBadge tone="red">
@@ -375,7 +375,7 @@ export default function CodingAssessment() {
             </StatusBadge>
             <h2
               className="cc-section-title"
-              style={{ marginTop: 14, color: '#991b1b' }}
+              style={{ marginTop: 14, color: 'var(--cc-red-text)' }}
             >
               Return to Fullscreen Immediately
             </h2>
@@ -385,14 +385,14 @@ export default function CodingAssessment() {
                 fontSize: 44,
                 fontWeight: 700,
                 lineHeight: 1.1,
-                color: '#dc2626',
+                color: '#ef4444',
               }}
             >
               {proctor.graceSecondsLeft}s
             </p>
             <p
               className="portal-subtitle"
-              style={{ marginTop: 10, color: '#7f1d1d' }}
+              style={{ marginTop: 10, color: 'var(--cc-red-text)' }}
             >
               {proctor.lockedReason} Your assessment will auto-submit when the
               countdown reaches 0.

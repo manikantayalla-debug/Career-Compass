@@ -76,7 +76,9 @@ export default function AdminReports() {
             style={{
               padding: '8px 12px',
               borderRadius: 6,
-              border: '1px solid #cbd5e1',
+              border: '1px solid var(--cc-border-input)',
+              background: 'var(--cc-input-bg)',
+              color: 'var(--cc-text)',
               fontSize: 13,
               minWidth: 240,
             }}
@@ -90,7 +92,7 @@ export default function AdminReports() {
               style={{
                 padding: 16,
                 borderRadius: 8,
-                border: '1px solid #e2e8f0',
+                border: '1px solid var(--cc-border)',
                 display: 'grid',
                 gap: 8,
               }}
@@ -108,7 +110,7 @@ export default function AdminReports() {
                   <span style={{ fontWeight: 600, fontSize: 14 }}>
                     {student.name}
                   </span>{' '}
-                  <span style={{ fontSize: 12, color: '#64748b' }}>
+                  <span style={{ fontSize: 12, color: 'var(--cc-muted)' }}>
                     ({student.email})
                   </span>
                 </div>
@@ -118,7 +120,7 @@ export default function AdminReports() {
                   {student.status}
                 </StatusBadge>
               </div>
-              <div style={{ fontSize: 13, color: '#475569' }}>
+              <div style={{ fontSize: 13, color: 'var(--cc-muted)' }}>
                 Track: {student.career} · Readiness: {student.readiness}%
               </div>
               <ProgressBar value={student.readiness} size="sm" tone="navy" />
