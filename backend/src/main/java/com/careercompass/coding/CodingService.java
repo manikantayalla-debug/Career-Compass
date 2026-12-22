@@ -4,6 +4,7 @@ import com.careercompass.assessment.Assessment;
 import com.careercompass.assessment.AssessmentQuestion;
 import com.careercompass.assessment.AssessmentQuestionRepository;
 import com.careercompass.assessment.AssessmentRepository;
+import com.careercompass.assessment.AssessmentStatus;
 import com.careercompass.assessment.QuestionStatus;
 import com.careercompass.assessment.QuestionType;
 import com.careercompass.career.UserTargetTechnology;
@@ -49,6 +50,11 @@ public class CodingService {
         Assessment assessment = assessmentRepository
                 .findFirstByUser_UserIdOrderByStartedAtDesc(userId)
                 .orElseThrow(() -> new IllegalArgumentException("Please complete the Baseline MCQ Assessment first"));
+
+        if (assessment.getStatus() == AssessmentStatus.SUBMITTED) {
+            assessment.setStatus(AssessmentStatus.IN_PROGRESS);
+            assessmentRepository.save(assessment);
+        }
 
         List<AssessmentQuestion> existingAssigned =
                 assessmentQuestionRepository.findCodingQuestionsByAssessmentId(assessment.getAssessmentId());
@@ -118,7 +124,7 @@ public class CodingService {
         List<TestCase> sampleCases = testCaseRepository.findByCodingQuestion_CodingIdAndHiddenFalseOrderByTestCaseIdAsc(
                 problem.getCodingId());
         if (sampleCases.isEmpty()) {
-            sampleCases = testCaseRepository.findByCodingQuestion_CodingIdOrderByTestCaseIdAsc(problem.getCodingId());
+            throw new IllegalArgumentException("No sample test cases configured for this problem");
         }
 
         ExecutionSummary summary = executeAgainstCases(problem, request, sampleCases);
@@ -228,6 +234,16 @@ public class CodingService {
                 assessment.getCodingScore(),
                 assessment.getTotalScore(),
                 sanitizedResults);
+    }
+
+    @Transactional
+    public void finishCoding(UUID userId, UUID assessmentId) {
+        Assessment assessment = findOwnedAssessment(userId, assessmentId);
+        if (assessment.getStatus() == AssessmentStatus.IN_PROGRESS) {
+            assessment.setStatus(AssessmentStatus.SUBMITTED);
+            assessment.setCompletedAt(java.time.Instant.now());
+            assessmentRepository.save(assessment);
+        }
     }
 
     private List<CodingQuestion> assignCodingProblems(UUID userId, Assessment assessment) {

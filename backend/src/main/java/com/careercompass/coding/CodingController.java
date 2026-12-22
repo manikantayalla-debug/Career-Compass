@@ -43,4 +43,11 @@ public class CodingController {
             @Valid @RequestBody RunCodeRequest request) {
         return ResponseEntity.ok(codingService.submitCode(principal.getUserId(), assessmentId, request));
     }
+
+    @PostMapping("/{assessmentId}/finish")
+    public ResponseEntity<Void> finishCoding(
+            @AuthenticationPrincipal CustomUserDetails principal, @PathVariable UUID assessmentId) {
+        codingService.finishCoding(principal.getUserId(), assessmentId);
+        return ResponseEntity.noContent().build();
+    }
 }
