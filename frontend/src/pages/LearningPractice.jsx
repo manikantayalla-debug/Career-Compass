@@ -132,7 +132,13 @@ export default function LearningPractice() {
               <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 6 }}>
                 {mod.title}
               </h3>
-              <p style={{ fontSize: 13, color: 'var(--cc-muted)', lineHeight: 1.5 }}>
+              <p
+                style={{
+                  fontSize: 13,
+                  color: 'var(--cc-muted)',
+                  lineHeight: 1.5,
+                }}
+              >
                 {mod.description}
               </p>
             </div>
