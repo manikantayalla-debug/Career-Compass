@@ -16,6 +16,7 @@ import com.careercompass.coding.CodingQuestion;
 import com.careercompass.coding.CodingQuestionRepository;
 import com.careercompass.coding.CodingSubmission;
 import com.careercompass.coding.CodingSubmissionRepository;
+import com.careercompass.config.CacheConfig;
 import com.careercompass.skillgap.dto.DashboardResponse;
 import com.careercompass.skillgap.dto.SkillGapItemDto;
 import com.careercompass.skillgap.dto.SkillGapSummaryResponse;
@@ -29,6 +30,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -49,6 +53,19 @@ public class SkillGapService {
     private final UserTargetTechnologyRepository userTargetTechnologyRepository;
     private final UserRepository userRepository;
 
+    @Caching(
+            evict = {
+                @CacheEvict(
+                        cacheNames = CacheConfig.DASHBOARD_CACHE,
+                        key = "#assessment.user.userId",
+                        condition =
+                                "#assessment != null && #assessment.user != null && #assessment.user.userId != null"),
+                @CacheEvict(
+                        cacheNames = CacheConfig.SKILL_GAP_SUMMARY_CACHE,
+                        key = "#assessment.user.userId",
+                        condition =
+                                "#assessment != null && #assessment.user != null && #assessment.user.userId != null")
+            })
     @Transactional
     public void recomputeForAssessment(Assessment assessment) {
         if (assessment == null || assessment.getAssessmentId() == null) {
@@ -156,6 +173,7 @@ public class SkillGapService {
                 .build());
     }
 
+    @Cacheable(cacheNames = CacheConfig.SKILL_GAP_SUMMARY_CACHE, key = "#userId")
     @Transactional
     public SkillGapSummaryResponse getSkillGapSummary(UUID userId) {
         String careerName = userCareerProfileRepository
@@ -210,6 +228,7 @@ public class SkillGapService {
                 items);
     }
 
+    @Cacheable(cacheNames = CacheConfig.DASHBOARD_CACHE, key = "#userId")
     @Transactional
     public DashboardResponse getDashboard(UUID userId) {
         User user = userRepository.findById(userId).orElse(null);
