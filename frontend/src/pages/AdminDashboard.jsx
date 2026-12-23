@@ -100,7 +100,7 @@ export default function AdminDashboard() {
                 alignItems: 'center',
                 padding: '12px 16px',
                 borderRadius: 8,
-                border: '1px solid #e2e8f0',
+                border: '1px solid var(--cc-border)',
                 flexWrap: 'wrap',
                 gap: 8,
               }}
@@ -109,7 +109,7 @@ export default function AdminDashboard() {
                 <div style={{ fontWeight: 600, fontSize: 14 }}>
                   {row.student}
                 </div>
-                <div style={{ fontSize: 12, color: '#64748b' }}>
+                <div style={{ fontSize: 12, color: 'var(--cc-muted)' }}>
                   {row.track}
                 </div>
               </div>

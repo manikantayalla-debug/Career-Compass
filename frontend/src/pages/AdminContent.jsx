@@ -45,11 +45,11 @@ export default function AdminContent() {
         </h2>
 
         {loading ? (
-          <p style={{ fontSize: 14, color: '#64748b' }}>
+          <p style={{ fontSize: 14, color: 'var(--cc-muted)' }}>
             Loading career tracks...
           </p>
         ) : careers.length === 0 ? (
-          <p style={{ fontSize: 14, color: '#64748b' }}>
+          <p style={{ fontSize: 14, color: 'var(--cc-muted)' }}>
             No career tracks loaded. Make sure you are signed in and the backend
             is running.
           </p>
@@ -61,7 +61,7 @@ export default function AdminContent() {
                 style={{
                   padding: 16,
                   borderRadius: 8,
-                  border: '1px solid #e2e8f0',
+                  border: '1px solid var(--cc-border)',
                 }}
               >
                 <div
@@ -80,7 +80,7 @@ export default function AdminContent() {
                 <p
                   style={{
                     fontSize: 13,
-                    color: '#64748b',
+                    color: 'var(--cc-muted)',
                     marginBottom: 12,
                   }}
                 >

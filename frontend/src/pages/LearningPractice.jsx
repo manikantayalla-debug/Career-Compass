@@ -72,7 +72,7 @@ export default function LearningPractice() {
             <h2 style={{ fontSize: 16, fontWeight: 600 }}>
               Module Completion ({completedCount}/{modules.length})
             </h2>
-            <p style={{ fontSize: 13, color: '#64748b' }}>
+            <p style={{ fontSize: 13, color: 'var(--cc-muted)' }}>
               Mark modules complete as you finish practicing, then take a
               reassessment.
             </p>
@@ -132,7 +132,13 @@ export default function LearningPractice() {
               <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 6 }}>
                 {mod.title}
               </h3>
-              <p style={{ fontSize: 13, color: '#64748b', lineHeight: 1.5 }}>
+              <p
+                style={{
+                  fontSize: 13,
+                  color: 'var(--cc-muted)',
+                  lineHeight: 1.5,
+                }}
+              >
                 {mod.description}
               </p>
             </div>

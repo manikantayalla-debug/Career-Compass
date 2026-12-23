@@ -32,6 +32,7 @@ export default function Dashboard() {
 
     let cancelled = false
     const headers = { Authorization: `Bearer ${token}` }
+
     Promise.all([
       fetch('/api/careers/selection', { headers }),
       fetch('/api/dashboard', { headers }),
@@ -44,6 +45,7 @@ export default function Dashboard() {
           navigate('/login', { replace: true })
           return
         }
+
         if (selectionRes.ok) {
           const sel = await selectionRes.json()
           if (!cancelled && !sel.onboardingComplete) {
