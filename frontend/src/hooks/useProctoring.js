@@ -165,7 +165,7 @@ export default function useProctoring({
           await document.documentElement.requestFullscreen()
         } catch {
           throw new Error(
-            'Screen share is active. Click the button once more to re-enter fullscreen.'
+            'Screen share is active. Click "Hide" on the screen-sharing bar, then click the button once more to re-enter fullscreen.'
           )
         }
       }
