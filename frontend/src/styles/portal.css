@@ -527,14 +527,35 @@
 
 [data-theme='dark'] .journey-circle {
   background: var(--cc-surface);
-  border-color: var(--cc-border);
+  border-color: var(--cc-border-soft);
   color: var(--cc-muted);
+}
+
+[data-theme='dark'] .journey-circle--done {
+  background: var(--cc-blue);
+  border-color: #60a5fa;
+  color: #ffffff;
 }
 
 [data-theme='dark'] .journey-circle--active {
   background: var(--cc-soft-blue-3);
   border-color: #60a5fa;
   color: #e6edf7;
+}
+
+[data-theme='dark'] .journey-step::before,
+[data-theme='dark'] .journey-step::after {
+  background: var(--cc-border-soft);
+}
+
+[data-theme='dark'] .journey-step--done::before,
+[data-theme='dark'] .journey-step--done::after,
+[data-theme='dark'] .journey-step--active::before {
+  background: #60a5fa;
+}
+
+[data-theme='dark'] .journey-step--active::after {
+  background: rgba(96, 165, 250, 0.35);
 }
 
 [data-theme='dark'] .journey-step-status--active {
@@ -1171,22 +1192,22 @@
 .journey-step::before {
   content: '';
   position: absolute;
-  top: 19px;
+  top: 18px;
   left: 0;
   right: 50%;
-  height: 2px;
-  background: #dee4ec;
+  height: 3px;
+  background: #cbd5e1;
   z-index: 0;
 }
 
 .journey-step::after {
   content: '';
   position: absolute;
-  top: 19px;
+  top: 18px;
   left: 50%;
   right: 0;
-  height: 2px;
-  background: #dee4ec;
+  height: 3px;
+  background: #cbd5e1;
   z-index: 0;
 }
 

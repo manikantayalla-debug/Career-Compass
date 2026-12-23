@@ -151,6 +151,9 @@ export default function useProctoring({
     setProctorError('')
     stoppedRef.current = false
     try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen()
+      }
       const hasLiveShare = streamRef.current
         ?.getVideoTracks()
         .some((t) => t.readyState === 'live')
@@ -158,7 +161,13 @@ export default function useProctoring({
         await acquireScreenShare()
       }
       if (!document.fullscreenElement) {
-        await document.documentElement.requestFullscreen()
+        try {
+          await document.documentElement.requestFullscreen()
+        } catch {
+          throw new Error(
+            'Screen share is active. Click "Hide" on the screen-sharing bar, then click the button once more to re-enter fullscreen.'
+          )
+        }
       }
       setProctorReady(true)
       setLockedReason('')
