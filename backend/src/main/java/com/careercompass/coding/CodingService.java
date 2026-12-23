@@ -7,6 +7,8 @@ import com.careercompass.assessment.AssessmentRepository;
 import com.careercompass.assessment.AssessmentStatus;
 import com.careercompass.assessment.QuestionStatus;
 import com.careercompass.assessment.QuestionType;
+import com.careercompass.career.Technology;
+import com.careercompass.career.TechnologyRepository;
 import com.careercompass.career.UserTargetTechnology;
 import com.careercompass.career.UserTargetTechnologyRepository;
 import com.careercompass.coding.dto.CodingExecutionResponse;
@@ -16,6 +18,7 @@ import com.careercompass.coding.dto.RunCodeRequest;
 import com.careercompass.coding.dto.SampleTestCaseDto;
 import com.careercompass.coding.dto.TestCaseRunResultDto;
 import com.careercompass.common.exception.ResourceNotFoundException;
+import com.careercompass.skillgap.SkillGapService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
@@ -43,7 +46,9 @@ public class CodingService {
     private final TestCaseRepository testCaseRepository;
     private final CodingSubmissionRepository codingSubmissionRepository;
     private final UserTargetTechnologyRepository userTargetTechnologyRepository;
+    private final TechnologyRepository technologyRepository;
     private final CodeExecutionClient codeExecutionClient;
+    private final SkillGapService skillGapService;
 
     @Transactional
     public CodingSessionResponse startOrResumeCoding(UUID userId) {
@@ -244,6 +249,7 @@ public class CodingService {
             assessment.setCompletedAt(java.time.Instant.now());
             assessmentRepository.save(assessment);
         }
+        skillGapService.recomputeForAssessment(assessment);
     }
 
     private List<CodingQuestion> assignCodingProblems(UUID userId, Assessment assessment) {
@@ -254,6 +260,18 @@ public class CodingService {
 
         List<CodingQuestion> pool =
                 techIds.isEmpty() ? List.of() : codingQuestionRepository.findActiveByTechnologyIds(techIds);
+        if (pool.isEmpty() && assessment.getCareer() != null) {
+            List<Long> careerTechIds =
+                    technologyRepository
+                            .findByCareer_CareerIdOrderByTechnologyIdAsc(
+                                    assessment.getCareer().getCareerId())
+                            .stream()
+                            .map(Technology::getTechnologyId)
+                            .toList();
+            if (!careerTechIds.isEmpty()) {
+                pool = codingQuestionRepository.findActiveByTechnologyIds(careerTechIds);
+            }
+        }
         if (pool.isEmpty()) {
             pool = codingQuestionRepository.findAllActive();
         }
