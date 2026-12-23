@@ -18,6 +18,23 @@ function ProtectedRoute({ children }) {
   return token ? children : <Navigate to="/login" replace />
 }
 
+function RequireAdmin({ children }) {
+  const token = localStorage.getItem('cc_token')
+  if (!token) {
+    return <Navigate to="/login" replace />
+  }
+  let user = null
+  try {
+    user = JSON.parse(localStorage.getItem('cc_user') || 'null')
+  } catch {
+    user = null
+  }
+  if (user?.role !== 'ADMIN') {
+    return <Navigate to="/" replace />
+  }
+  return children
+}
+
 function RequireOnboarding({ children }) {
   const token = localStorage.getItem('cc_token')
   if (!token) {
@@ -114,25 +131,25 @@ export default function App() {
       <Route
         path="/admin"
         element={
-          <ProtectedRoute>
+          <RequireAdmin>
             <AdminDashboard />
-          </ProtectedRoute>
+          </RequireAdmin>
         }
       />
       <Route
         path="/admin/content"
         element={
-          <ProtectedRoute>
+          <RequireAdmin>
             <AdminContent />
-          </ProtectedRoute>
+          </RequireAdmin>
         }
       />
       <Route
         path="/admin/reports"
         element={
-          <ProtectedRoute>
+          <RequireAdmin>
             <AdminReports />
-          </ProtectedRoute>
+          </RequireAdmin>
         }
       />
       <Route path="*" element={<Navigate to="/" replace />} />
