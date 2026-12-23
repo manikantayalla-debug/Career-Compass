@@ -48,7 +48,8 @@ class AdminServiceTest {
     @Test
     void getDashboardSummary_aggregatesCountsAverageAndRecentActivity() {
         UUID assessmentId = UUID.randomUUID();
-        User student = User.builder().fullName("Aarav Sharma").role(Role.STUDENT).build();
+        User student =
+                User.builder().fullName("Aarav Sharma").role(Role.STUDENT).build();
         Career career = Career.builder().careerName("Full-Stack Web Developer").build();
         Assessment assessment = Assessment.builder()
                 .assessmentId(assessmentId)

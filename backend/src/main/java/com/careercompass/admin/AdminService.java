@@ -40,18 +40,15 @@ public class AdminService {
         long assessmentsTaken = assessmentRepository.countByStatusIn(COMPLETED_STATUSES);
 
         BigDecimal avgScore = readinessResultRepository.findAverageReadinessScore();
-        int avgReadiness = avgScore != null
-                ? avgScore.setScale(0, RoundingMode.HALF_UP).intValue()
-                : 0;
+        int avgReadiness =
+                avgScore != null ? avgScore.setScale(0, RoundingMode.HALF_UP).intValue() : 0;
 
-        List<RecentActivityItemDto> recentActivity = assessmentRepository
-                .findTop10ByStatusInOrderByCompletedAtDesc(COMPLETED_STATUSES)
-                .stream()
-                .map(this::toRecentActivityItem)
-                .toList();
+        List<RecentActivityItemDto> recentActivity =
+                assessmentRepository.findTop10ByStatusInOrderByCompletedAtDesc(COMPLETED_STATUSES).stream()
+                        .map(this::toRecentActivityItem)
+                        .toList();
 
-        return new AdminDashboardResponse(
-                activeStudents, careerTracks, avgReadiness, assessmentsTaken, recentActivity);
+        return new AdminDashboardResponse(activeStudents, careerTracks, avgReadiness, assessmentsTaken, recentActivity);
     }
 
     private RecentActivityItemDto toRecentActivityItem(Assessment assessment) {
