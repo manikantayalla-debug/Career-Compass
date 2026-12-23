@@ -31,6 +31,7 @@ export default function CodingAssessment() {
   const [running, setRunning] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [executionResult, setExecutionResult] = useState(null)
+  const [submittedByProblem, setSubmittedByProblem] = useState({})
   const [consoleTab, setConsoleTab] = useState('cases')
   const [activeCaseIdx, setActiveCaseIdx] = useState(0)
   const [timeLeftMs, setTimeLeftMs] = useState(CODING_DURATION_MS)
@@ -177,7 +178,17 @@ export default function CodingAssessment() {
 
   async function handleSubmitProblem() {
     setSubmitting(true)
-    await executeEndpoint('submit')
+    const data = await executeEndpoint('submit')
+    if (data && currentProblem) {
+      setSubmittedByProblem((prev) => ({
+        ...prev,
+        [currentProblem.codingId]:
+          prev[currentProblem.codingId] === 'ACCEPTED' ||
+          data.executionStatus === 'ACCEPTED'
+            ? 'ACCEPTED'
+            : 'ATTEMPTED',
+      }))
+    }
     setSubmitting(false)
   }
 
@@ -521,6 +532,9 @@ export default function CodingAssessment() {
           </span>
           {session.problems.map((p, idx) => {
             const active = idx === activeProblemIdx
+            const submitState = submittedByProblem[p.codingId]
+            const isAccepted = submitState === 'ACCEPTED'
+            const isAttempted = submitState === 'ATTEMPTED'
             return (
               <button
                 key={p.codingId}
@@ -535,15 +549,36 @@ export default function CodingAssessment() {
                 style={{
                   padding: '6px 12px',
                   borderRadius: 6,
-                  border: active ? '1px solid #3b82f6' : '1px solid #374151',
-                  background: active ? '#1e3a8a' : '#1f2937',
-                  color: '#f8fafc',
+                  border: active
+                    ? '1px solid #3b82f6'
+                    : isAccepted
+                      ? '1px solid #22c55e'
+                      : isAttempted
+                        ? '1px solid #f59e0b'
+                        : '1px solid #374151',
+                  background: isAccepted
+                    ? active
+                      ? '#166534'
+                      : '#14532d'
+                    : active
+                      ? '#1e3a8a'
+                      : '#1f2937',
+                  color: isAccepted ? '#dcfce7' : '#f8fafc',
                   fontSize: 13,
-                  fontWeight: 500,
+                  fontWeight: 600,
                   cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
                 }}
               >
-                {idx + 1}. {p.title}
+                {isAccepted && <span>✓</span>}
+                {isAttempted && !isAccepted && (
+                  <span style={{ color: '#fbbf24' }}>●</span>
+                )}
+                <span>
+                  {idx + 1}. {p.title}
+                </span>
               </button>
             )
           })}
