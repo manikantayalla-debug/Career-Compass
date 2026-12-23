@@ -20,6 +20,7 @@ import com.careercompass.career.UserCareerProfile;
 import com.careercompass.career.UserCareerProfileRepository;
 import com.careercompass.career.UserTargetTechnology;
 import com.careercompass.career.UserTargetTechnologyRepository;
+import com.careercompass.skillgap.SkillGapService;
 import com.careercompass.user.User;
 import com.careercompass.user.UserRepository;
 import java.math.BigDecimal;
@@ -59,6 +60,9 @@ class AssessmentServiceTest {
 
     @Mock
     private UserRepository userRepository;
+
+    @Mock
+    private SkillGapService skillGapService;
 
     @InjectMocks
     private AssessmentService assessmentService;

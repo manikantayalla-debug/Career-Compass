@@ -17,11 +17,13 @@ import com.careercompass.assessment.Difficulty;
 import com.careercompass.career.Career;
 import com.careercompass.career.Skill;
 import com.careercompass.career.Technology;
+import com.careercompass.career.TechnologyRepository;
 import com.careercompass.career.Topic;
 import com.careercompass.career.UserTargetTechnologyRepository;
 import com.careercompass.coding.dto.CodingExecutionResponse;
 import com.careercompass.coding.dto.CodingSessionResponse;
 import com.careercompass.coding.dto.RunCodeRequest;
+import com.careercompass.skillgap.SkillGapService;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -55,7 +57,13 @@ class CodingServiceTest {
     private UserTargetTechnologyRepository userTargetTechnologyRepository;
 
     @Mock
+    private TechnologyRepository technologyRepository;
+
+    @Mock
     private CodeExecutionClient codeExecutionClient;
+
+    @Mock
+    private SkillGapService skillGapService;
 
     @InjectMocks
     private CodingService codingService;

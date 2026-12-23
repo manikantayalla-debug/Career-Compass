@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom'
 import PortalLayout from '../components/PortalLayout.jsx'
 import PortalHeader from '../components/PortalHeader.jsx'
 import StatCard from '../components/StatCard.jsx'
-import { studentDashboardData } from '../data/mockData.js'
 
 import statCareerIcon from '../assets/icons/stat-career.svg'
 import statAssessmentIcon from '../assets/icons/stat-assessment.svg'
@@ -11,28 +10,10 @@ import statSkillsIcon from '../assets/icons/stat-skills.svg'
 import statRoadmapIcon from '../assets/icons/stat-roadmap.svg'
 import checkWhiteIcon from '../assets/icons/check-white.svg'
 import topicJsIcon from '../assets/icons/topic-js.svg'
-import topicReactIcon from '../assets/icons/topic-react.svg'
-import topicSqlIcon from '../assets/icons/topic-sql.svg'
-import topicGitIcon from '../assets/icons/topic-git.svg'
 
-const STAT_ICONS = {
-  'stat-career': statCareerIcon,
-  'stat-assessment': statAssessmentIcon,
-  'stat-skills': statSkillsIcon,
-  'stat-roadmap': statRoadmapIcon,
-}
-
-const TOPIC_ICONS = {
-  'topic-js': topicJsIcon,
-  'topic-react': topicReactIcon,
-  'topic-sql': topicSqlIcon,
-  'topic-git': topicGitIcon,
-}
-
-export default function Dashboard({ data = studentDashboardData }) {
+export default function Dashboard() {
   const navigate = useNavigate()
-  const [selection, setSelection] = useState(null)
-  const [assessmentSummary, setAssessmentSummary] = useState(null)
+  const [dashboard, setDashboard] = useState(null)
 
   const storedUser = (() => {
     try {
@@ -54,10 +35,10 @@ export default function Dashboard({ data = studentDashboardData }) {
 
     Promise.all([
       fetch('/api/careers/selection', { headers }),
-      fetch('/api/assessments/latest', { headers }).catch(() => null),
+      fetch('/api/dashboard', { headers }),
     ])
-      .then(async ([selectionRes, assessmentRes]) => {
-        if (selectionRes.status === 401 || assessmentRes?.status === 401) {
+      .then(async ([selectionRes, dashRes]) => {
+        if (selectionRes.status === 401 || dashRes.status === 401) {
           localStorage.removeItem('cc_token')
           localStorage.removeItem('cc_user')
           localStorage.removeItem('cc_onboarding_complete')
@@ -66,23 +47,17 @@ export default function Dashboard({ data = studentDashboardData }) {
         }
 
         if (selectionRes.ok) {
-          const payload = await selectionRes.json()
-          if (!cancelled) {
-            if (!payload.onboardingComplete) {
-              localStorage.setItem('cc_onboarding_complete', 'false')
-              navigate('/career-selection', { replace: true })
-              return
-            }
-            localStorage.setItem('cc_onboarding_complete', 'true')
-            setSelection(payload)
+          const sel = await selectionRes.json()
+          if (!cancelled && !sel.onboardingComplete) {
+            localStorage.setItem('cc_onboarding_complete', 'false')
+            navigate('/career-selection', { replace: true })
+            return
           }
+          localStorage.setItem('cc_onboarding_complete', 'true')
         }
-
-        if (assessmentRes?.ok) {
-          const summary = await assessmentRes.json()
-          if (!cancelled) {
-            setAssessmentSummary(summary)
-          }
+        if (dashRes.ok) {
+          const payload = await dashRes.json()
+          if (!cancelled) setDashboard(payload)
         }
       })
       .catch(() => {})
@@ -92,35 +67,47 @@ export default function Dashboard({ data = studentDashboardData }) {
     }
   }, [navigate])
 
-  const studentName = storedUser?.fullName || data.studentName
-  const completedStatuses = new Set([
-    'SUBMITTED',
-    'AUTO_SUBMITTED_VIOLATION',
-    'AUTO_SUBMITTED_TIMEOUT',
-  ])
-  const hasCompletedAssessment = Boolean(
-    assessmentSummary?.hasAssessment &&
-    completedStatuses.has(assessmentSummary.status)
-  )
-  const hasInProgressAssessment = Boolean(
-    assessmentSummary?.hasAssessment &&
-    assessmentSummary.status === 'IN_PROGRESS'
-  )
-  const hasCompletedReassessment = Boolean(
-    hasCompletedAssessment &&
-    assessmentSummary?.assessmentType === 'REASSESSMENT'
-  )
+  const studentName =
+    dashboard?.studentName || storedUser?.fullName || 'Student'
+  const careerName = dashboard?.careerName || 'Not selected'
+  const selectedTechsText =
+    dashboard?.selectedTechnologies?.join(', ') || 'Your chosen technologies'
 
-  const journeyStages = [
+  const hasCompletedAssessment =
+    dashboard?.hasAssessment && dashboard?.assessmentStatus !== 'IN_PROGRESS'
+
+  const assessmentValue = !dashboard?.hasAssessment
+    ? 'Not Started'
+    : dashboard.assessmentStatus === 'IN_PROGRESS'
+      ? 'In Progress'
+      : 'Completed'
+
+  const assessmentCaption = !dashboard?.hasAssessment
+    ? 'Take your baseline assessment'
+    : dashboard.assessmentStatus === 'IN_PROGRESS'
+      ? 'Resume your baseline assessment'
+      : dashboard.codingScore != null && Number(dashboard.codingScore) > 0
+        ? `MCQ: ${dashboard.mcqScore}% · Coding: ${dashboard.codingScore}%`
+        : `MCQ Score: ${dashboard.mcqScore ?? 0}%`
+
+  const readinessPct = Math.round(Number(dashboard?.readinessScore ?? 0))
+  const skillsToImproveCount = dashboard?.skillsToImproveCount ?? 0
+  const topGaps = dashboard?.topGaps || []
+
+  const stages = [
     {
       id: 1,
       title: 'Skill Assessment',
       status: hasCompletedAssessment
         ? 'Completed'
-        : hasInProgressAssessment
+        : dashboard?.hasAssessment
           ? 'In progress'
-          : 'Not started',
-      state: hasCompletedAssessment ? 'done' : 'active',
+          : 'Pending',
+      state: hasCompletedAssessment
+        ? 'done'
+        : dashboard?.hasAssessment
+          ? 'active'
+          : 'pending',
     },
     {
       id: 2,
@@ -131,77 +118,18 @@ export default function Dashboard({ data = studentDashboardData }) {
     {
       id: 3,
       title: 'Personalized Roadmap',
-      status: hasCompletedReassessment
-        ? 'Completed'
-        : hasCompletedAssessment
-          ? 'In progress'
-          : 'Pending',
-      state: hasCompletedReassessment
-        ? 'done'
-        : hasCompletedAssessment
-          ? 'active'
-          : 'pending',
+      status: hasCompletedAssessment ? 'Ready to start' : 'Pending',
+      state: hasCompletedAssessment ? 'active' : 'pending',
     },
     {
       id: 4,
       title: 'Reassessment',
-      status: hasCompletedReassessment ? 'Completed' : 'Pending',
-      state: hasCompletedReassessment ? 'done' : 'pending',
+      status: 'Pending',
+      state: 'pending',
     },
   ]
-  const completedJourneyCount = journeyStages.filter(
-    (s) => s.state === 'done'
-  ).length
-  const journeySummary = `${completedJourneyCount} of ${journeyStages.length} stages complete`
-  const journeySubtitle = hasCompletedReassessment
-    ? 'Great job! All stages of your learning journey are complete.'
-    : hasCompletedAssessment
-      ? 'Your next step: follow your personalized learning roadmap.'
-      : hasInProgressAssessment
-        ? 'Your next step: finish your in-progress baseline skill assessment.'
-        : 'Your next step: take your baseline skill assessment to unlock your roadmap.'
 
-  const stats = data.stats.map((stat) => {
-    if (stat.id === 'selected-career' && selection?.careerName) {
-      return { ...stat, value: selection.careerName }
-    }
-    if (stat.id === 'assessment-status' && assessmentSummary) {
-      if (!assessmentSummary.hasAssessment) {
-        return {
-          ...stat,
-          value: 'Not Started',
-          caption: 'Take your baseline assessment',
-        }
-      }
-      if (assessmentSummary.status === 'IN_PROGRESS') {
-        return {
-          ...stat,
-          value: 'In Progress',
-          caption: 'Resume your baseline assessment',
-        }
-      }
-      const scoreLabel =
-        assessmentSummary.codingScore != null &&
-        Number(assessmentSummary.codingScore) > 0
-          ? `MCQ: ${assessmentSummary.mcqScore}% · Coding: ${assessmentSummary.codingScore}%`
-          : assessmentSummary.mcqScore != null
-            ? `MCQ Score: ${assessmentSummary.mcqScore}%`
-            : 'Skill assessment submitted'
-      return {
-        ...stat,
-        value: 'Completed',
-        caption: scoreLabel,
-      }
-    }
-    if (
-      stat.id === 'skills-to-improve' &&
-      selection?.selectedTechnologies?.length
-    ) {
-      const names = selection.selectedTechnologies.map((t) => t.name).join(', ')
-      return { ...stat, caption: names }
-    }
-    return stat
-  })
+  const completedStages = stages.filter((s) => s.state === 'done').length
 
   return (
     <PortalLayout portal="student" variant="compact">
@@ -212,38 +140,69 @@ export default function Dashboard({ data = studentDashboardData }) {
         rightType="avatar"
         profile={{
           name: studentName,
-          email: storedUser?.email || 'student@careercompass.edu',
-          career: selection?.careerName || 'Not selected',
+          email: dashboard?.email || storedUser?.email || '',
+          career: careerName,
         }}
         largeSubtitle
       />
 
       <section className="cc-grid-4">
-        {stats.map((stat) => (
-          <StatCard
-            key={stat.id}
-            label={stat.label}
-            value={stat.value}
-            caption={stat.caption}
-            icon={STAT_ICONS[stat.icon]}
-            isMediumValue={stat.isMediumValue}
-            progress={stat.progress}
-            tall
-          />
-        ))}
+        <StatCard
+          label="Selected Career"
+          value={careerName}
+          caption={selectedTechsText}
+          icon={statCareerIcon}
+          isMediumValue
+          tall
+        />
+        <StatCard
+          label="Assessment Status"
+          value={assessmentValue}
+          caption={assessmentCaption}
+          icon={statAssessmentIcon}
+          tall
+        />
+        <StatCard
+          label="Skills to Improve"
+          value={
+            hasCompletedAssessment ? `${skillsToImproveCount} topics` : '—'
+          }
+          caption={
+            hasCompletedAssessment
+              ? topGaps.map((g) => g.topicName).join(', ') ||
+                'All topics strong'
+              : 'Complete assessment to detect gaps'
+          }
+          icon={statSkillsIcon}
+          tall
+        />
+        <StatCard
+          label="Readiness Score"
+          value={`${readinessPct}%`}
+          caption={`Status: ${dashboard?.readinessStatus || 'NOT_READY'}`}
+          icon={statRoadmapIcon}
+          progress={readinessPct}
+          tall
+        />
       </section>
 
       <section className="journey-card">
         <div className="journey-header">
           <div>
             <h2 className="cc-section-title">My Learning Journey</h2>
-            <p className="portal-subtitle">{journeySubtitle}</p>
+            <p className="portal-subtitle">
+              {hasCompletedAssessment
+                ? 'Your next step: review your skill gaps and start your personalized roadmap.'
+                : 'Your next step: complete your baseline MCQ and Coding assessments.'}
+            </p>
           </div>
-          <span className="journey-count">{journeySummary}</span>
+          <span className="journey-count">
+            {completedStages} of {stages.length} stages complete
+          </span>
         </div>
 
         <div className="journey-steps">
-          {journeyStages.map((stage) => {
+          {stages.map((stage) => {
             const stepClass =
               stage.state === 'done'
                 ? 'journey-step journey-step--done'
@@ -285,29 +244,56 @@ export default function Dashboard({ data = studentDashboardData }) {
 
       <section style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
         <div>
-          <h2 className="cc-section-title">Recommended Learning</h2>
+          <h2 className="cc-section-title">Focus Topics</h2>
           <p className="portal-subtitle" style={{ marginTop: 6 }}>
-            Focus on these four skills to move closer to your{' '}
-            {selection?.careerName || 'target'} career.
+            {hasCompletedAssessment
+              ? `Topics prioritized from your ${careerName} skill gap analysis.`
+              : 'Complete your baseline assessment to unlock personalized focus topics.'}
           </p>
         </div>
 
-        <div className="cc-grid-4">
-          {data.recommendedLearning.map((topic) => (
-            <article key={topic.id} className="topic-card">
-              <div>
-                <div className="topic-icon-box">
-                  <img src={TOPIC_ICONS[topic.icon]} alt="" />
+        {topGaps.length === 0 ? (
+          <div className="cc-card" style={{ padding: 24 }}>
+            <p className="portal-subtitle">
+              {hasCompletedAssessment
+                ? 'Great job! All evaluated topics scored 75% or above.'
+                : 'No focus topics detected yet.'}
+            </p>
+            <Link
+              to={hasCompletedAssessment ? '/skill-gap' : '/assessment/mcq'}
+              className="cc-btn cc-btn--navy"
+              style={{ marginTop: 14, display: 'inline-flex' }}
+            >
+              {hasCompletedAssessment
+                ? 'View Skill Gap Analysis'
+                : 'Start Baseline Assessment'}
+            </Link>
+          </div>
+        ) : (
+          <div className="cc-grid-4">
+            {topGaps.map((topic) => (
+              <article key={topic.gapId} className="topic-card">
+                <div>
+                  <div className="topic-icon-box">
+                    <img src={topicJsIcon} alt="" />
+                  </div>
+                  <h3 className="topic-card-title">{topic.topicName}</h3>
+                  <p className="topic-card-desc">
+                    {topic.technologyName} · Current:{' '}
+                    {Math.round(Number(topic.performancePercentage))}% (
+                    {topic.performanceLevel})
+                  </p>
                 </div>
-                <h3 className="topic-card-title">{topic.title}</h3>
-                <p className="topic-card-desc">{topic.description}</p>
-              </div>
-              <Link to="/learning" className="cc-btn cc-btn--navy cc-btn--full">
-                Start Learning
-              </Link>
-            </article>
-          ))}
-        </div>
+                <Link
+                  to="/skill-gap"
+                  className="cc-btn cc-btn--navy cc-btn--full"
+                >
+                  View Skill Gap
+                </Link>
+              </article>
+            ))}
+          </div>
+        )}
       </section>
     </PortalLayout>
   )

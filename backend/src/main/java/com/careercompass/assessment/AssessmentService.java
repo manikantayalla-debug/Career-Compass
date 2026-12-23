@@ -15,6 +15,7 @@ import com.careercompass.career.UserCareerProfileRepository;
 import com.careercompass.career.UserTargetTechnology;
 import com.careercompass.career.UserTargetTechnologyRepository;
 import com.careercompass.common.exception.ResourceNotFoundException;
+import com.careercompass.skillgap.SkillGapService;
 import com.careercompass.user.User;
 import com.careercompass.user.UserRepository;
 import java.math.BigDecimal;
@@ -51,6 +52,7 @@ public class AssessmentService {
     private final UserCareerProfileRepository userCareerProfileRepository;
     private final UserTargetTechnologyRepository userTargetTechnologyRepository;
     private final UserRepository userRepository;
+    private final SkillGapService skillGapService;
 
     @Transactional
     public AssessmentSessionResponse startOrResumeBaseline(UUID userId) {
@@ -352,6 +354,7 @@ public class AssessmentService {
         assessment.setStatus(targetStatus);
         assessment.setCompletedAt(Instant.now());
         assessmentRepository.save(assessment);
+        skillGapService.recomputeForAssessment(assessment);
 
         return buildResultResponse(assessment, assigned, responses);
     }
