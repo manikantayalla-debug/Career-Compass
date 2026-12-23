@@ -15,6 +15,7 @@ import com.careercompass.career.UserCareerProfileRepository;
 import com.careercompass.career.UserTargetTechnology;
 import com.careercompass.career.UserTargetTechnologyRepository;
 import com.careercompass.common.exception.ResourceNotFoundException;
+import com.careercompass.config.CacheConfig;
 import com.careercompass.skillgap.SkillGapService;
 import com.careercompass.user.User;
 import com.careercompass.user.UserRepository;
@@ -33,6 +34,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -54,6 +57,11 @@ public class AssessmentService {
     private final UserRepository userRepository;
     private final SkillGapService skillGapService;
 
+    @Caching(
+            evict = {
+                @CacheEvict(cacheNames = CacheConfig.DASHBOARD_CACHE, key = "#userId"),
+                @CacheEvict(cacheNames = CacheConfig.SKILL_GAP_SUMMARY_CACHE, key = "#userId")
+            })
     @Transactional
     public AssessmentSessionResponse startOrResumeBaseline(UUID userId) {
         Assessment existing = assessmentRepository

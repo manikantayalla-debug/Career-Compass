@@ -18,6 +18,7 @@ import com.careercompass.coding.dto.RunCodeRequest;
 import com.careercompass.coding.dto.SampleTestCaseDto;
 import com.careercompass.coding.dto.TestCaseRunResultDto;
 import com.careercompass.common.exception.ResourceNotFoundException;
+import com.careercompass.config.CacheConfig;
 import com.careercompass.skillgap.SkillGapService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -30,6 +31,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -50,6 +52,7 @@ public class CodingService {
     private final CodeExecutionClient codeExecutionClient;
     private final SkillGapService skillGapService;
 
+    @CacheEvict(cacheNames = CacheConfig.DASHBOARD_CACHE, key = "#userId")
     @Transactional
     public CodingSessionResponse startOrResumeCoding(UUID userId) {
         Assessment assessment = assessmentRepository
