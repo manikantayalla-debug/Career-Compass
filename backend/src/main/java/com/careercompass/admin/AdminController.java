@@ -6,6 +6,7 @@ import com.careercompass.admin.dto.AdminDashboardResponse;
 import com.careercompass.admin.dto.AdminMcqItemDto;
 import com.careercompass.admin.dto.AdminReportsResponse;
 import com.careercompass.admin.dto.AssessmentTimeLimitsDto;
+import com.careercompass.admin.dto.SaveCodingQuestionRequest;
 import com.careercompass.admin.dto.SaveMcqQuestionRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -67,6 +68,18 @@ public class AdminController {
     @PatchMapping("/questions/mcq/{questionId}/toggle")
     public ResponseEntity<AdminMcqItemDto> toggleMcqQuestion(@PathVariable Long questionId) {
         return ResponseEntity.ok(adminService.toggleMcqQuestion(questionId));
+    }
+
+    @PostMapping("/questions/coding")
+    public ResponseEntity<AdminCodingItemDto> createCodingQuestion(
+            @Valid @RequestBody SaveCodingQuestionRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(adminService.createCodingQuestion(request));
+    }
+
+    @PutMapping("/questions/coding/{codingId}")
+    public ResponseEntity<AdminCodingItemDto> updateCodingQuestion(
+            @PathVariable Long codingId, @Valid @RequestBody SaveCodingQuestionRequest request) {
+        return ResponseEntity.ok(adminService.updateCodingQuestion(codingId, request));
     }
 
     @PatchMapping("/questions/coding/{codingId}/toggle")

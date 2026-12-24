@@ -25,6 +25,11 @@ export default function AdminContent() {
   })
   const [savingLimits, setSavingLimits] = useState(false)
   const [limitsSuccess, setLimitsSuccess] = useState('')
+  const [codingModalOpen, setCodingModalOpen] = useState(false)
+  const [editingCodingId, setEditingCodingId] = useState(null)
+  const [codingForm, setCodingForm] = useState(null)
+  const [savingCoding, setSavingCoding] = useState(false)
+  const [codingModalError, setCodingModalError] = useState('')
 
   useEffect(() => {
     const token = localStorage.getItem('cc_token')
@@ -256,6 +261,150 @@ export default function AdminContent() {
     }
   }
 
+  function openAddCodingModal() {
+    const defaultTopicId = content?.topics?.[0]?.topicId || ''
+    setEditingCodingId(null)
+    setCodingModalError('')
+    setCodingForm({
+      topicId: defaultTopicId,
+      title: '',
+      difficulty: 'MEDIUM',
+      points: 10,
+      problemStatement: '',
+      inputFormat: '',
+      outputFormat: '',
+      constraints: '',
+      starterCode: { python: '', javascript: '', java: '' },
+      testCases: [{ inputData: '', expectedOutput: '', hidden: false }],
+    })
+    setCodingModalOpen(true)
+  }
+
+  function openEditCodingModal(q) {
+    setEditingCodingId(q.codingId)
+    setCodingModalError('')
+    setCodingForm({
+      topicId: q.topicId || content?.topics?.[0]?.topicId || '',
+      title: q.title || '',
+      difficulty: q.difficulty || 'MEDIUM',
+      points: q.points || 10,
+      problemStatement: q.problemStatement || '',
+      inputFormat: q.inputFormat || '',
+      outputFormat: q.outputFormat || '',
+      constraints: q.constraints || '',
+      starterCode: {
+        python: q.starterCode?.python || '',
+        javascript: q.starterCode?.javascript || '',
+        java: q.starterCode?.java || '',
+      },
+      testCases:
+        q.testCases && q.testCases.length > 0
+          ? q.testCases.map((tc) => ({
+              testCaseId: tc.testCaseId || null,
+              inputData: tc.inputData || '',
+              expectedOutput: tc.expectedOutput || '',
+              hidden: Boolean(tc.hidden),
+            }))
+          : [{ inputData: '', expectedOutput: '', hidden: false }],
+    })
+    setCodingModalOpen(true)
+  }
+
+  async function handleSaveCoding(e) {
+    e.preventDefault()
+    if (!codingForm) return
+    const token = localStorage.getItem('cc_token')
+    if (!token) return
+
+    if (!codingForm.topicId) {
+      setCodingModalError('Please select a topic.')
+      return
+    }
+    const pointsNum = Number(codingForm.points)
+    if (!Number.isInteger(pointsNum) || pointsNum < 1 || pointsNum > 25) {
+      setCodingModalError('Points must be a whole number between 1 and 25.')
+      return
+    }
+    if (
+      !codingForm.title.trim() ||
+      !codingForm.problemStatement.trim() ||
+      !codingForm.inputFormat.trim() ||
+      !codingForm.outputFormat.trim()
+    ) {
+      setCodingModalError(
+        'Title, problem statement, input format, and output format are required.'
+      )
+      return
+    }
+    const cleanCases = codingForm.testCases.map((tc) => ({
+      testCaseId: tc.testCaseId || null,
+      inputData: tc.inputData.trim(),
+      expectedOutput: tc.expectedOutput.trim(),
+      hidden: Boolean(tc.hidden),
+    }))
+    if (
+      cleanCases.length === 0 ||
+      cleanCases.some((tc) => !tc.inputData || !tc.expectedOutput)
+    ) {
+      setCodingModalError(
+        'At least one complete test case (input and expected output) is required.'
+      )
+      return
+    }
+
+    setSavingCoding(true)
+    setCodingModalError('')
+    try {
+      const url = editingCodingId
+        ? `/api/admin/questions/coding/${editingCodingId}`
+        : '/api/admin/questions/coding'
+      const method = editingCodingId ? 'PUT' : 'POST'
+      const res = await fetch(url, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          topicId: Number(codingForm.topicId),
+          title: codingForm.title.trim(),
+          difficulty: codingForm.difficulty,
+          points: pointsNum,
+          problemStatement: codingForm.problemStatement.trim(),
+          inputFormat: codingForm.inputFormat.trim(),
+          outputFormat: codingForm.outputFormat.trim(),
+          constraints: codingForm.constraints.trim() || null,
+          starterCode: codingForm.starterCode,
+          testCases: cleanCases,
+        }),
+      })
+      const payload = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setCodingModalError(payload.message || 'Unable to save coding problem.')
+        return
+      }
+      setContent((prev) => {
+        if (!prev) return prev
+        const codingQuestions = editingCodingId
+          ? prev.codingQuestions.map((q) =>
+              q.codingId === payload.codingId ? payload : q
+            )
+          : [...prev.codingQuestions, payload]
+        return {
+          ...prev,
+          codingQuestions,
+          totalCodingCount: codingQuestions.length,
+          activeCodingCount: codingQuestions.filter((q) => q.active).length,
+        }
+      })
+      setCodingModalOpen(false)
+    } catch {
+      setCodingModalError('Unable to reach server while saving coding problem.')
+    } finally {
+      setSavingCoding(false)
+    }
+  }
+
   async function handleSaveTimeLimits(e) {
     e.preventDefault()
     const token = localStorage.getItem('cc_token')
@@ -327,7 +476,8 @@ export default function AdminContent() {
       const label = `${t.technologyName} · ${t.topicName}`
       if (
         !byLabel.has(label) ||
-        (mcqForm && Number(mcqForm.topicId) === t.topicId)
+        (mcqForm && Number(mcqForm.topicId) === t.topicId) ||
+        (codingForm && Number(codingForm.topicId) === t.topicId)
       ) {
         byLabel.set(label, t)
       }
@@ -592,7 +742,7 @@ export default function AdminContent() {
               >
                 Coding ({filteredCoding.length})
               </button>
-              {activeTab === 'mcq' && (
+              {activeTab === 'mcq' ? (
                 <button
                   type="button"
                   className="cc-btn cc-btn--navy"
@@ -600,6 +750,15 @@ export default function AdminContent() {
                   onClick={openAddMcqModal}
                 >
                   + Add MCQ
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="cc-btn cc-btn--navy"
+                  disabled={!content?.topics?.length}
+                  onClick={openAddCodingModal}
+                >
+                  + Add Coding
                 </button>
               )}
             </div>
@@ -716,6 +875,14 @@ export default function AdminContent() {
                     <StatusBadge tone={q.active ? 'green' : 'grey'}>
                       {q.active ? 'Active' : 'Inactive'}
                     </StatusBadge>
+                    <button
+                      type="button"
+                      className="cc-btn cc-btn--outline"
+                      onClick={() => openEditCodingModal(q)}
+                      style={{ padding: '6px 12px', fontSize: 12 }}
+                    >
+                      Edit
+                    </button>
                     <button
                       type="button"
                       className="cc-btn cc-btn--outline"
@@ -960,6 +1127,415 @@ export default function AdminContent() {
                     : editingMcqId
                       ? 'Save Changes'
                       : 'Create MCQ'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {codingModalOpen && codingForm && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => !savingCoding && setCodingModalOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1000,
+            background: 'rgba(0, 0, 0, 0.72)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 24,
+          }}
+        >
+          <div
+            className="cc-card"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              padding: 24,
+              maxWidth: 700,
+              width: '100%',
+              maxHeight: '90vh',
+              overflowY: 'auto',
+            }}
+          >
+            <h3 style={{ fontSize: 18, fontWeight: 600, marginBottom: 16 }}>
+              {editingCodingId ? 'Edit Coding Problem' : 'Add Coding Problem'}
+            </h3>
+
+            {codingModalError && (
+              <div
+                role="alert"
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: 6,
+                  marginBottom: 14,
+                  background: 'var(--cc-red-bg)',
+                  color: 'var(--cc-red-text)',
+                  fontSize: 13,
+                }}
+              >
+                {codingModalError}
+              </div>
+            )}
+
+            <form
+              onSubmit={handleSaveCoding}
+              style={{ display: 'grid', gap: 14 }}
+            >
+              <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
+                <span style={{ fontWeight: 600 }}>Topic</span>
+                <select
+                  className="cc-search-input"
+                  value={codingForm.topicId}
+                  onChange={(e) =>
+                    setCodingForm((prev) => ({
+                      ...prev,
+                      topicId: e.target.value,
+                    }))
+                  }
+                >
+                  {uniqueTopics.map((t) => (
+                    <option key={t.topicId} value={t.topicId}>
+                      {t.technologyName} · {t.topicName}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
+                <span style={{ fontWeight: 600 }}>Title</span>
+                <input
+                  type="text"
+                  className="cc-search-input"
+                  style={{ width: '100%' }}
+                  value={codingForm.title}
+                  onChange={(e) =>
+                    setCodingForm((prev) => ({
+                      ...prev,
+                      title: e.target.value,
+                    }))
+                  }
+                  placeholder="e.g. Two Sum"
+                />
+              </label>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 140px',
+                  gap: 12,
+                }}
+              >
+                <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
+                  <span style={{ fontWeight: 600 }}>Difficulty</span>
+                  <select
+                    className="cc-search-input"
+                    style={{ minWidth: 0 }}
+                    value={codingForm.difficulty}
+                    onChange={(e) =>
+                      setCodingForm((prev) => ({
+                        ...prev,
+                        difficulty: e.target.value,
+                      }))
+                    }
+                  >
+                    <option value="EASY">EASY</option>
+                    <option value="MEDIUM">MEDIUM</option>
+                    <option value="HARD">HARD</option>
+                  </select>
+                </label>
+                <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
+                  <span style={{ fontWeight: 600 }}>Points (1–25)</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={25}
+                    step={1}
+                    className="cc-search-input"
+                    style={{ minWidth: 0 }}
+                    value={codingForm.points}
+                    onChange={(e) =>
+                      setCodingForm((prev) => ({
+                        ...prev,
+                        points: e.target.value,
+                      }))
+                    }
+                  />
+                </label>
+              </div>
+
+              <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
+                <span style={{ fontWeight: 600 }}>Problem Statement</span>
+                <textarea
+                  rows={3}
+                  className="cc-search-input"
+                  style={{ width: '100%', resize: 'vertical' }}
+                  value={codingForm.problemStatement}
+                  onChange={(e) =>
+                    setCodingForm((prev) => ({
+                      ...prev,
+                      problemStatement: e.target.value,
+                    }))
+                  }
+                />
+              </label>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr',
+                  gap: 12,
+                }}
+              >
+                <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
+                  <span style={{ fontWeight: 600 }}>Input Format</span>
+                  <input
+                    type="text"
+                    className="cc-search-input"
+                    style={{ minWidth: 0 }}
+                    value={codingForm.inputFormat}
+                    onChange={(e) =>
+                      setCodingForm((prev) => ({
+                        ...prev,
+                        inputFormat: e.target.value,
+                      }))
+                    }
+                  />
+                </label>
+                <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
+                  <span style={{ fontWeight: 600 }}>Output Format</span>
+                  <input
+                    type="text"
+                    className="cc-search-input"
+                    style={{ minWidth: 0 }}
+                    value={codingForm.outputFormat}
+                    onChange={(e) =>
+                      setCodingForm((prev) => ({
+                        ...prev,
+                        outputFormat: e.target.value,
+                      }))
+                    }
+                  />
+                </label>
+              </div>
+
+              <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
+                <span style={{ fontWeight: 600 }}>Constraints (optional)</span>
+                <input
+                  type="text"
+                  className="cc-search-input"
+                  style={{ width: '100%' }}
+                  value={codingForm.constraints}
+                  onChange={(e) =>
+                    setCodingForm((prev) => ({
+                      ...prev,
+                      constraints: e.target.value,
+                    }))
+                  }
+                />
+              </label>
+
+              <div style={{ display: 'grid', gap: 8 }}>
+                <span style={{ fontSize: 13, fontWeight: 600 }}>
+                  Starter Code (optional)
+                </span>
+                {['python', 'javascript', 'java'].map((lang) => (
+                  <label
+                    key={lang}
+                    style={{ display: 'grid', gap: 4, fontSize: 12 }}
+                  >
+                    <span
+                      style={{
+                        color: 'var(--cc-muted)',
+                        textTransform: 'capitalize',
+                      }}
+                    >
+                      {lang}
+                    </span>
+                    <textarea
+                      rows={2}
+                      className="cc-search-input"
+                      style={{
+                        width: '100%',
+                        fontFamily: 'monospace',
+                        resize: 'vertical',
+                      }}
+                      value={codingForm.starterCode[lang] || ''}
+                      onChange={(e) => {
+                        const val = e.target.value
+                        setCodingForm((prev) => ({
+                          ...prev,
+                          starterCode: { ...prev.starterCode, [lang]: val },
+                        }))
+                      }}
+                    />
+                  </label>
+                ))}
+              </div>
+
+              <div style={{ display: 'grid', gap: 8 }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                  }}
+                >
+                  <span style={{ fontSize: 13, fontWeight: 600 }}>
+                    Test Cases
+                  </span>
+                  <button
+                    type="button"
+                    className="cc-btn cc-btn--outline"
+                    style={{ padding: '4px 10px', fontSize: 12 }}
+                    onClick={() =>
+                      setCodingForm((prev) => ({
+                        ...prev,
+                        testCases: [
+                          ...prev.testCases,
+                          { inputData: '', expectedOutput: '', hidden: true },
+                        ],
+                      }))
+                    }
+                  >
+                    + Add Test Case
+                  </button>
+                </div>
+
+                {codingForm.testCases.map((tc, idx) => (
+                  <div
+                    key={idx}
+                    style={{
+                      padding: 10,
+                      borderRadius: 6,
+                      border: '1px solid var(--cc-border)',
+                      display: 'grid',
+                      gap: 8,
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: '1fr 1fr',
+                        gap: 8,
+                      }}
+                    >
+                      <input
+                        type="text"
+                        className="cc-search-input"
+                        style={{ minWidth: 0 }}
+                        placeholder="Input"
+                        value={tc.inputData}
+                        onChange={(e) => {
+                          const val = e.target.value
+                          setCodingForm((prev) => ({
+                            ...prev,
+                            testCases: prev.testCases.map((item, i) =>
+                              i === idx ? { ...item, inputData: val } : item
+                            ),
+                          }))
+                        }}
+                      />
+                      <input
+                        type="text"
+                        className="cc-search-input"
+                        style={{ minWidth: 0 }}
+                        placeholder="Expected Output"
+                        value={tc.expectedOutput}
+                        onChange={(e) => {
+                          const val = e.target.value
+                          setCodingForm((prev) => ({
+                            ...prev,
+                            testCases: prev.testCases.map((item, i) =>
+                              i === idx
+                                ? { ...item, expectedOutput: val }
+                                : item
+                            ),
+                          }))
+                        }}
+                      />
+                    </div>
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        fontSize: 12,
+                      }}
+                    >
+                      <label
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 6,
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={tc.hidden}
+                          onChange={(e) => {
+                            const checked = e.target.checked
+                            setCodingForm((prev) => ({
+                              ...prev,
+                              testCases: prev.testCases.map((item, i) =>
+                                i === idx ? { ...item, hidden: checked } : item
+                              ),
+                            }))
+                          }}
+                        />
+                        Hidden test case
+                      </label>
+                      {codingForm.testCases.length > 1 && (
+                        <button
+                          type="button"
+                          className="cc-btn cc-btn--outline"
+                          style={{ padding: '2px 8px', fontSize: 11 }}
+                          onClick={() =>
+                            setCodingForm((prev) => ({
+                              ...prev,
+                              testCases: prev.testCases.filter(
+                                (_, i) => i !== idx
+                              ),
+                            }))
+                          }
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'flex-end',
+                  gap: 10,
+                  marginTop: 6,
+                }}
+              >
+                <button
+                  type="button"
+                  className="cc-btn cc-btn--outline"
+                  disabled={savingCoding}
+                  onClick={() => setCodingModalOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="cc-btn cc-btn--navy"
+                  disabled={savingCoding}
+                >
+                  {savingCoding
+                    ? 'Saving...'
+                    : editingCodingId
+                      ? 'Save Changes'
+                      : 'Create Coding Problem'}
                 </button>
               </div>
             </form>

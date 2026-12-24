@@ -6,10 +6,12 @@ import com.careercompass.admin.dto.AdminDashboardResponse;
 import com.careercompass.admin.dto.AdminMcqItemDto;
 import com.careercompass.admin.dto.AdminReportsResponse;
 import com.careercompass.admin.dto.AdminStudentReportDto;
+import com.careercompass.admin.dto.AdminTestCaseDto;
 import com.careercompass.admin.dto.AdminTopicDto;
 import com.careercompass.admin.dto.AdminViolationItemDto;
 import com.careercompass.admin.dto.AssessmentTimeLimitsDto;
 import com.careercompass.admin.dto.RecentActivityItemDto;
+import com.careercompass.admin.dto.SaveCodingQuestionRequest;
 import com.careercompass.admin.dto.SaveMcqQuestionRequest;
 import com.careercompass.assessment.Assessment;
 import com.careercompass.assessment.AssessmentRepository;
@@ -24,6 +26,8 @@ import com.careercompass.career.Topic;
 import com.careercompass.career.TopicRepository;
 import com.careercompass.coding.CodingQuestion;
 import com.careercompass.coding.CodingQuestionRepository;
+import com.careercompass.coding.TestCase;
+import com.careercompass.coding.TestCaseRepository;
 import com.careercompass.common.exception.ResourceNotFoundException;
 import com.careercompass.skillgap.ReadinessResult;
 import com.careercompass.skillgap.ReadinessResultRepository;
@@ -32,7 +36,9 @@ import com.careercompass.user.Role;
 import com.careercompass.user.UserRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -53,6 +59,7 @@ public class AdminService {
     private final ReadinessResultRepository readinessResultRepository;
     private final McqQuestionRepository mcqQuestionRepository;
     private final CodingQuestionRepository codingQuestionRepository;
+    private final TestCaseRepository testCaseRepository;
     private final AssessmentViolationRepository assessmentViolationRepository;
     private final TopicRepository topicRepository;
     private final AssessmentSettingsService assessmentSettingsService;
@@ -195,6 +202,88 @@ public class AdminService {
         return toCodingDto(saved);
     }
 
+    @Transactional
+    public AdminCodingItemDto createCodingQuestion(SaveCodingQuestionRequest request) {
+        Topic topic = findTopicWithHierarchy(request.topicId());
+
+        CodingQuestion question = CodingQuestion.builder()
+                .topic(topic)
+                .title(request.title().trim())
+                .difficulty(request.difficulty())
+                .problemStatement(request.problemStatement().trim())
+                .inputFormat(request.inputFormat().trim())
+                .outputFormat(request.outputFormat().trim())
+                .constraints(
+                        request.constraints() != null ? request.constraints().trim() : null)
+                .starterCode(mergeStarterCode(null, request.starterCode()))
+                .points(request.points())
+                .active(true)
+                .build();
+
+        CodingQuestion saved = codingQuestionRepository.save(question);
+        List<TestCase> savedCases = replaceTestCases(saved, request.testCases());
+        return toCodingDto(saved, savedCases);
+    }
+
+    @Transactional
+    public AdminCodingItemDto updateCodingQuestion(Long codingId, SaveCodingQuestionRequest request) {
+        CodingQuestion question = codingQuestionRepository
+                .findById(codingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Coding question not found"));
+        Topic topic = findTopicWithHierarchy(request.topicId());
+
+        question.setTopic(topic);
+        question.setTitle(request.title().trim());
+        question.setDifficulty(request.difficulty());
+        question.setProblemStatement(request.problemStatement().trim());
+        question.setInputFormat(request.inputFormat().trim());
+        question.setOutputFormat(request.outputFormat().trim());
+        question.setConstraints(
+                request.constraints() != null ? request.constraints().trim() : null);
+        question.setStarterCode(mergeStarterCode(question.getStarterCode(), request.starterCode()));
+        question.setPoints(request.points());
+
+        CodingQuestion saved = codingQuestionRepository.save(question);
+        List<TestCase> savedCases = replaceTestCases(saved, request.testCases());
+        return toCodingDto(saved, savedCases);
+    }
+
+    private Map<String, String> mergeStarterCode(Map<String, String> existing, Map<String, String> incoming) {
+        Map<String, String> merged = new LinkedHashMap<>();
+        if (existing != null) {
+            existing.forEach((k, v) -> {
+                if (k.startsWith("__driver_")) {
+                    merged.put(k, v);
+                }
+            });
+        }
+        if (incoming != null) {
+            incoming.forEach((k, v) -> {
+                if (k != null && !k.startsWith("__driver_") && v != null && !v.isBlank()) {
+                    merged.put(k, v);
+                }
+            });
+        }
+        return merged;
+    }
+
+    private List<TestCase> replaceTestCases(CodingQuestion question, List<AdminTestCaseDto> cases) {
+        List<TestCase> existing =
+                testCaseRepository.findByCodingQuestion_CodingIdOrderByTestCaseIdAsc(question.getCodingId());
+        if (!existing.isEmpty()) {
+            testCaseRepository.deleteAll(existing);
+        }
+        List<TestCase> toSave = cases.stream()
+                .map(tc -> TestCase.builder()
+                        .codingQuestion(question)
+                        .inputData(tc.inputData().trim())
+                        .expectedOutput(tc.expectedOutput().trim())
+                        .hidden(tc.hidden())
+                        .build())
+                .toList();
+        return testCaseRepository.saveAll(toSave);
+    }
+
     private AdminMcqItemDto toMcqDto(McqQuestion q) {
         return new AdminMcqItemDto(
                 q.getQuestionId(),
@@ -211,14 +300,38 @@ public class AdminService {
     }
 
     private AdminCodingItemDto toCodingDto(CodingQuestion q) {
+        List<TestCase> cases = testCaseRepository.findByCodingQuestion_CodingIdOrderByTestCaseIdAsc(q.getCodingId());
+        return toCodingDto(q, cases);
+    }
+
+    private AdminCodingItemDto toCodingDto(CodingQuestion q, List<TestCase> cases) {
+        Map<String, String> visibleStarterCode = new LinkedHashMap<>();
+        if (q.getStarterCode() != null) {
+            q.getStarterCode().forEach((k, v) -> {
+                if (!k.startsWith("__driver_")) {
+                    visibleStarterCode.put(k, v);
+                }
+            });
+        }
+        List<AdminTestCaseDto> tcDtos = cases.stream()
+                .map(tc -> new AdminTestCaseDto(
+                        tc.getTestCaseId(), tc.getInputData(), tc.getExpectedOutput(), tc.isHidden()))
+                .toList();
         return new AdminCodingItemDto(
                 q.getCodingId(),
+                q.getTopic().getTopicId(),
                 q.getTopic().getSkill().getTechnology().getTechnologyName(),
                 q.getTopic().getTopicName(),
                 q.getTitle(),
                 q.getDifficulty().name(),
+                q.getProblemStatement(),
+                q.getInputFormat(),
+                q.getOutputFormat(),
+                q.getConstraints(),
+                visibleStarterCode,
                 q.getPoints(),
-                q.isActive());
+                q.isActive(),
+                tcDtos);
     }
 
     private AdminStudentReportDto toStudentReportDto(Assessment assessment) {
