@@ -28,4 +28,14 @@ public interface CodingQuestionRepository extends JpaRepository<CodingQuestion, 
             order by cq.codingId asc
             """)
     List<CodingQuestion> findAllActive();
+
+    @Query(
+            """
+            select cq from CodingQuestion cq
+            join fetch cq.topic tp
+            join fetch tp.skill s
+            join fetch s.technology tech
+            order by cq.codingId asc
+            """)
+    List<CodingQuestion> findAllWithHierarchy();
 }

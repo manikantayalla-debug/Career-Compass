@@ -29,6 +29,11 @@ export default function Login() {
       localStorage.setItem('cc_token', data.accessToken)
       localStorage.setItem('cc_user', JSON.stringify(data.user))
 
+      if (data.user?.role === 'ADMIN') {
+        navigate('/admin')
+        return
+      }
+
       const selectionRes = await fetch('/api/careers/selection', {
         headers: { Authorization: `Bearer ${data.accessToken}` },
       })

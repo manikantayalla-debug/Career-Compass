@@ -17,4 +17,14 @@ public interface McqQuestionRepository extends JpaRepository<McqQuestion, Long> 
             order by q.questionId asc
             """)
     List<McqQuestion> findActiveByTechnologyIds(@Param("technologyIds") List<Long> technologyIds);
+
+    @Query(
+            """
+            select q from McqQuestion q
+            join fetch q.topic tp
+            join fetch tp.skill s
+            join fetch s.technology tech
+            order by q.questionId asc
+            """)
+    List<McqQuestion> findAllWithHierarchy();
 }

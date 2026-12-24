@@ -1,15 +1,31 @@
 package com.careercompass.admin;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.when;
 
+import com.careercompass.admin.dto.AdminContentResponse;
 import com.careercompass.admin.dto.AdminDashboardResponse;
+import com.careercompass.admin.dto.AdminMcqItemDto;
+import com.careercompass.admin.dto.AdminReportsResponse;
 import com.careercompass.assessment.Assessment;
 import com.careercompass.assessment.AssessmentRepository;
 import com.careercompass.assessment.AssessmentStatus;
+import com.careercompass.assessment.AssessmentViolation;
+import com.careercompass.assessment.AssessmentViolationRepository;
+import com.careercompass.assessment.Difficulty;
+import com.careercompass.assessment.McqQuestion;
+import com.careercompass.assessment.McqQuestionRepository;
+import com.careercompass.assessment.ViolationType;
 import com.careercompass.career.Career;
 import com.careercompass.career.CareerRepository;
+import com.careercompass.career.Skill;
+import com.careercompass.career.Technology;
+import com.careercompass.career.Topic;
+import com.careercompass.coding.CodingQuestion;
+import com.careercompass.coding.CodingQuestionRepository;
 import com.careercompass.skillgap.ReadinessResult;
 import com.careercompass.skillgap.ReadinessResultRepository;
 import com.careercompass.skillgap.ReadinessStatus;
@@ -41,6 +57,15 @@ class AdminServiceTest {
 
     @Mock
     private ReadinessResultRepository readinessResultRepository;
+
+    @Mock
+    private McqQuestionRepository mcqQuestionRepository;
+
+    @Mock
+    private CodingQuestionRepository codingQuestionRepository;
+
+    @Mock
+    private AssessmentViolationRepository assessmentViolationRepository;
 
     @InjectMocks
     private AdminService adminService;
@@ -83,5 +108,113 @@ class AdminServiceTest {
         assertEquals(1, response.recentActivity().size());
         assertEquals("Aarav Sharma", response.recentActivity().get(0).studentName());
         assertEquals("On Track", response.recentActivity().get(0).readinessStatus());
+    }
+
+    @Test
+    void getContentSummary_returnsMcqAndCodingCounts() {
+        Topic topic = buildTopic("Java", "Collections");
+        McqQuestion mcq = McqQuestion.builder()
+                .questionId(1L)
+                .topic(topic)
+                .difficulty(Difficulty.EASY)
+                .questionText("Which interface guarantees unique elements?")
+                .points(1)
+                .active(true)
+                .build();
+        CodingQuestion coding = CodingQuestion.builder()
+                .codingId(10L)
+                .topic(topic)
+                .title("Two Sum")
+                .difficulty(Difficulty.MEDIUM)
+                .points(10)
+                .active(false)
+                .build();
+
+        when(mcqQuestionRepository.findAllWithHierarchy()).thenReturn(List.of(mcq));
+        when(codingQuestionRepository.findAllWithHierarchy()).thenReturn(List.of(coding));
+
+        AdminContentResponse response = adminService.getContentSummary();
+
+        assertEquals(1L, response.totalMcqCount());
+        assertEquals(1L, response.activeMcqCount());
+        assertEquals(1L, response.totalCodingCount());
+        assertEquals(0L, response.activeCodingCount());
+        assertEquals("Java", response.mcqQuestions().get(0).technologyName());
+        assertEquals("Two Sum", response.codingQuestions().get(0).title());
+    }
+
+    @Test
+    void toggleMcqQuestion_flipsActiveState() {
+        Topic topic = buildTopic("Java", "Collections");
+        McqQuestion mcq = McqQuestion.builder()
+                .questionId(5L)
+                .topic(topic)
+                .difficulty(Difficulty.EASY)
+                .questionText("Sample question")
+                .points(1)
+                .active(true)
+                .build();
+
+        when(mcqQuestionRepository.findById(5L)).thenReturn(Optional.of(mcq));
+        when(mcqQuestionRepository.save(any(McqQuestion.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        AdminMcqItemDto result = adminService.toggleMcqQuestion(5L);
+
+        assertFalse(result.active());
+    }
+
+    @Test
+    void getReports_returnsStudentReportsAndViolations() {
+        UUID assessmentId = UUID.randomUUID();
+        User student = User.builder()
+                .fullName("Priya Nair")
+                .email("priya@example.edu")
+                .role(Role.STUDENT)
+                .build();
+        Career career = Career.builder().careerName("Java Backend Engineer").build();
+        Assessment assessment = Assessment.builder()
+                .assessmentId(assessmentId)
+                .user(student)
+                .career(career)
+                .status(AssessmentStatus.SUBMITTED)
+                .mcqScore(BigDecimal.valueOf(70))
+                .codingScore(BigDecimal.valueOf(80))
+                .totalScore(BigDecimal.valueOf(75))
+                .strikeCount(1)
+                .completedAt(Instant.parse("2026-12-24T10:00:00Z"))
+                .build();
+        AssessmentViolation violation = AssessmentViolation.builder()
+                .violationId(100L)
+                .assessment(assessment)
+                .violationType(ViolationType.FULLSCREEN_EXIT)
+                .strikeNumber(1)
+                .loggedAt(Instant.parse("2026-12-24T09:50:00Z"))
+                .snapshotData("data:image/webp;base64,abc")
+                .build();
+
+        when(assessmentRepository.findAllByStatusInOrderByCompletedAtDesc(anyCollection()))
+                .thenReturn(List.of(assessment));
+        when(readinessResultRepository.findByAssessment_AssessmentId(assessmentId))
+                .thenReturn(Optional.empty());
+        when(assessmentViolationRepository.findTop25ByOrderByLoggedAtDesc()).thenReturn(List.of(violation));
+
+        AdminReportsResponse response = adminService.getReports();
+
+        assertEquals(1, response.studentReports().size());
+        assertEquals("Priya Nair", response.studentReports().get(0).studentName());
+        assertEquals(75, response.studentReports().get(0).readiness());
+        assertEquals(1, response.violations().size());
+        assertEquals("FULLSCREEN_EXIT", response.violations().get(0).violationType());
+    }
+
+    private Topic buildTopic(String techName, String topicName) {
+        Technology tech = new Technology();
+        tech.setTechnologyName(techName);
+        Skill skill = new Skill();
+        skill.setTechnology(tech);
+        Topic topic = new Topic();
+        topic.setSkill(skill);
+        topic.setTopicName(topicName);
+        return topic;
     }
 }
