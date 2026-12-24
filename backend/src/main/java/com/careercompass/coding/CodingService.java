@@ -9,6 +9,7 @@ import com.careercompass.assessment.QuestionStatus;
 import com.careercompass.assessment.QuestionType;
 import com.careercompass.career.Technology;
 import com.careercompass.career.TechnologyRepository;
+import com.careercompass.career.Topic;
 import com.careercompass.career.UserTargetTechnology;
 import com.careercompass.career.UserTargetTechnologyRepository;
 import com.careercompass.coding.dto.CodingExecutionResponse;
@@ -81,40 +82,7 @@ public class CodingService {
 
         List<CodingProblemDto> dtos = new ArrayList<>(problems.size());
         for (int i = 0; i < problems.size(); i++) {
-            CodingQuestion q = problems.get(i);
-            List<SampleTestCaseDto> samples =
-                    testCaseRepository
-                            .findByCodingQuestion_CodingIdAndHiddenFalseOrderByTestCaseIdAsc(q.getCodingId())
-                            .stream()
-                            .map(tc -> new SampleTestCaseDto(
-                                    tc.getTestCaseId(), tc.getInputData(), tc.getExpectedOutput()))
-                            .toList();
-
-            Map<String, String> visibleStarterCode = new LinkedHashMap<>();
-            if (q.getStarterCode() != null) {
-                q.getStarterCode().forEach((key, value) -> {
-                    if (!key.startsWith("__driver_")) {
-                        visibleStarterCode.put(key, value);
-                    }
-                });
-            }
-
-            dtos.add(new CodingProblemDto(
-                    q.getCodingId(),
-                    i + 1,
-                    q.getTopic().getSkill().getTechnology().getTechnologyName(),
-                    q.getTopic().getTopicName(),
-                    q.getTitle(),
-                    q.getDifficulty(),
-                    q.getProblemStatement(),
-                    q.getInputFormat(),
-                    q.getOutputFormat(),
-                    q.getConstraints(),
-                    visibleStarterCode,
-                    q.getTimeLimitMs() != null ? q.getTimeLimitMs() : 2000,
-                    q.getMemoryLimitMb() != null ? q.getMemoryLimitMb() : 256,
-                    q.getPoints() != null ? q.getPoints() : 10,
-                    samples));
+            dtos.add(toProblemDto(problems.get(i), i + 1));
         }
 
         return new CodingSessionResponse(
@@ -146,6 +114,191 @@ public class CodingService {
                 assessment.getCodingScore(),
                 assessment.getTotalScore(),
                 summary.results());
+    }
+
+    @Transactional(readOnly = true)
+    public CodingProblemDto getPracticeProblem(Long codingId) {
+        CodingQuestion problem = codingQuestionRepository
+                .findById(codingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Coding problem not found"));
+        return toProblemDto(problem, 1);
+    }
+
+    @Transactional(readOnly = true)
+    public CodingExecutionResponse executePracticeProblem(
+            Long codingId, String language, String code, boolean sampleOnly) {
+        CodingQuestion problem = codingQuestionRepository
+                .findById(codingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Coding problem not found"));
+        List<TestCase> cases = sampleOnly
+                ? testCaseRepository.findByCodingQuestion_CodingIdAndHiddenFalseOrderByTestCaseIdAsc(
+                        problem.getCodingId())
+                : testCaseRepository.findByCodingQuestion_CodingIdOrderByTestCaseIdAsc(problem.getCodingId());
+        if (cases.isEmpty()) {
+            throw new IllegalArgumentException("No test cases configured for this coding problem");
+        }
+        RunCodeRequest request = new RunCodeRequest(problem.getCodingId(), language, code);
+        ExecutionSummary summary = executeAgainstCases(problem, request, cases);
+        BigDecimal pct = summary.totalCount() > 0
+                ? BigDecimal.valueOf(summary.passedCount())
+                        .multiply(BigDecimal.valueOf(100))
+                        .divide(BigDecimal.valueOf(summary.totalCount()), 2, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO;
+        List<TestCaseRunResultDto> results = sampleOnly ? summary.results() : sanitizeHidden(summary.results());
+        return new CodingExecutionResponse(
+                problem.getCodingId(),
+                language,
+                summary.overallStatus(),
+                summary.passedCount(),
+                summary.totalCount(),
+                pct,
+                null,
+                null,
+                results);
+    }
+
+    @Transactional
+    public CodingQuestion saveVerifiedPracticeProblem(
+            Topic topic,
+            String title,
+            com.careercompass.assessment.Difficulty difficulty,
+            String problemStatement,
+            String inputFormat,
+            String outputFormat,
+            String constraints,
+            Map<String, String> starterCode,
+            List<TestCase> verifiedCases) {
+        CodingQuestion saved = codingQuestionRepository.save(CodingQuestion.builder()
+                .topic(topic)
+                .title(title != null && title.length() > 255 ? title.substring(0, 255) : title)
+                .difficulty(difficulty != null ? difficulty : com.careercompass.assessment.Difficulty.EASY)
+                .problemStatement(problemStatement)
+                .inputFormat(inputFormat != null ? inputFormat : "Standard input")
+                .outputFormat(outputFormat != null ? outputFormat : "Standard output")
+                .constraints(constraints)
+                .starterCode(starterCode != null ? starterCode : Map.of())
+                .timeLimitMs(2000)
+                .memoryLimitMb(256)
+                .points(10)
+                .assessmentMode(AssessmentMode.CODE_EXECUTION)
+                .evaluationMode(EvaluationMode.PISTON_CONSOLE)
+                .active(false)
+                .build());
+
+        for (TestCase tc : verifiedCases) {
+            testCaseRepository.save(TestCase.builder()
+                    .codingQuestion(saved)
+                    .inputData(tc.getInputData())
+                    .expectedOutput(tc.getExpectedOutput())
+                    .hidden(tc.isHidden())
+                    .build());
+        }
+        return saved;
+    }
+
+    public List<TestCase> verifyTestCasesWithPython(String pythonCode, List<TestCase> candidateCases) {
+        if (pythonCode == null || pythonCode.isBlank() || candidateCases.isEmpty()) {
+            return List.of();
+        }
+        CodingQuestion transientProblem = CodingQuestion.builder()
+                .codingId(-1L)
+                .evaluationMode(EvaluationMode.PISTON_CONSOLE)
+                .timeLimitMs(2000)
+                .starterCode(Map.of())
+                .build();
+        RunCodeRequest refReq = new RunCodeRequest(-1L, "python", pythonCode);
+        ExecutionSummary summary = executeAgainstCases(transientProblem, refReq, candidateCases);
+        List<TestCase> verified = new ArrayList<>();
+        for (int i = 0; i < candidateCases.size() && i < summary.results().size(); i++) {
+            if (summary.results().get(i).passed()) {
+                verified.add(candidateCases.get(i));
+            }
+        }
+        return verified;
+    }
+
+    public CodingExecutionResponse executeAdHocCases(
+            Long codingId, String language, String code, List<TestCase> allCases, boolean sampleOnly) {
+        List<TestCase> targetCases =
+                sampleOnly ? allCases.stream().filter(tc -> !tc.isHidden()).toList() : allCases;
+        if (targetCases.isEmpty()) {
+            throw new IllegalArgumentException("No test cases configured for this coding problem");
+        }
+        CodingQuestion transientProblem = CodingQuestion.builder()
+                .codingId(codingId)
+                .evaluationMode(EvaluationMode.PISTON_CONSOLE)
+                .timeLimitMs(2000)
+                .starterCode(Map.of())
+                .build();
+        RunCodeRequest request = new RunCodeRequest(codingId, language, code);
+        ExecutionSummary summary = executeAgainstCases(transientProblem, request, targetCases);
+        BigDecimal pct = summary.totalCount() > 0
+                ? BigDecimal.valueOf(summary.passedCount())
+                        .multiply(BigDecimal.valueOf(100))
+                        .divide(BigDecimal.valueOf(summary.totalCount()), 2, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO;
+        List<TestCaseRunResultDto> results = sampleOnly ? summary.results() : sanitizeHidden(summary.results());
+        return new CodingExecutionResponse(
+                codingId,
+                language,
+                summary.overallStatus(),
+                summary.passedCount(),
+                summary.totalCount(),
+                pct,
+                null,
+                null,
+                results);
+    }
+
+    private CodingProblemDto toProblemDto(CodingQuestion q, int order) {
+        List<SampleTestCaseDto> samples =
+                testCaseRepository
+                        .findByCodingQuestion_CodingIdAndHiddenFalseOrderByTestCaseIdAsc(q.getCodingId())
+                        .stream()
+                        .map(tc -> new SampleTestCaseDto(tc.getTestCaseId(), tc.getInputData(), tc.getExpectedOutput()))
+                        .toList();
+
+        Map<String, String> visibleStarterCode = new LinkedHashMap<>();
+        if (q.getStarterCode() != null) {
+            q.getStarterCode().forEach((key, value) -> {
+                if (!key.startsWith("__driver_")) {
+                    visibleStarterCode.put(key, value);
+                }
+            });
+        }
+
+        return new CodingProblemDto(
+                q.getCodingId(),
+                order,
+                q.getTopic().getSkill().getTechnology().getTechnologyName(),
+                q.getTopic().getTopicName(),
+                q.getTitle(),
+                q.getDifficulty(),
+                q.getProblemStatement(),
+                q.getInputFormat(),
+                q.getOutputFormat(),
+                q.getConstraints(),
+                visibleStarterCode,
+                q.getTimeLimitMs() != null ? q.getTimeLimitMs() : 2000,
+                q.getMemoryLimitMb() != null ? q.getMemoryLimitMb() : 256,
+                q.getPoints() != null ? q.getPoints() : 10,
+                samples);
+    }
+
+    private List<TestCaseRunResultDto> sanitizeHidden(List<TestCaseRunResultDto> results) {
+        return results.stream()
+                .map(r -> r.hidden()
+                        ? new TestCaseRunResultDto(
+                                r.caseNumber(),
+                                true,
+                                r.passed(),
+                                r.status(),
+                                "[Hidden]",
+                                "[Hidden]",
+                                r.passed() ? "[Matched]" : "[Mismatch]",
+                                r.stderr())
+                        : r)
+                .toList();
     }
 
     @Transactional

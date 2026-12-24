@@ -36,7 +36,10 @@ public class DatabaseIndexInitializer implements ApplicationRunner {
             "CREATE INDEX IF NOT EXISTS idx_user_career_profiles_user_primary ON user_career_profiles (user_id, is_primary)",
             "CREATE INDEX IF NOT EXISTS idx_technologies_career ON technologies (career_id)",
             "CREATE INDEX IF NOT EXISTS idx_skills_technology ON skills (technology_id)",
-            "CREATE INDEX IF NOT EXISTS idx_topics_skill ON topics (skill_id)");
+            "CREATE INDEX IF NOT EXISTS idx_topics_skill ON topics (skill_id)",
+            "CREATE INDEX IF NOT EXISTS idx_roadmaps_user_status ON roadmaps (user_id, status, created_at DESC)",
+            "CREATE INDEX IF NOT EXISTS idx_roadmap_topics_roadmap ON roadmap_topics (roadmap_id, sequence_order)",
+            "CREATE INDEX IF NOT EXISTS idx_practice_progress_user_topic ON practice_progress (user_id, roadmap_topic_id)");
 
     private final JdbcTemplate jdbcTemplate;
 
