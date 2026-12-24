@@ -13,6 +13,11 @@ export default function AdminContent() {
   const [activeTab, setActiveTab] = useState('mcq')
   const [search, setSearch] = useState('')
   const [togglingKey, setTogglingKey] = useState('')
+  const [mcqModalOpen, setMcqModalOpen] = useState(false)
+  const [editingMcqId, setEditingMcqId] = useState(null)
+  const [mcqForm, setMcqForm] = useState(null)
+  const [savingMcq, setSavingMcq] = useState(false)
+  const [modalError, setModalError] = useState('')
 
   useEffect(() => {
     const token = localStorage.getItem('cc_token')
@@ -107,6 +112,129 @@ export default function AdminContent() {
     }
   }
 
+  function openAddMcqModal() {
+    const defaultTopicId = content?.topics?.[0]?.topicId || ''
+    setEditingMcqId(null)
+    setModalError('')
+    setMcqForm({
+      topicId: defaultTopicId,
+      difficulty: 'MEDIUM',
+      points: 1,
+      questionText: '',
+      options: [
+        { id: 'A', text: '' },
+        { id: 'B', text: '' },
+        { id: 'C', text: '' },
+        { id: 'D', text: '' },
+      ],
+      correctOptionId: 'A',
+      explanation: '',
+    })
+    setMcqModalOpen(true)
+  }
+
+  function openEditMcqModal(q) {
+    setEditingMcqId(q.questionId)
+    setModalError('')
+    const opts =
+      q.options && q.options.length > 0
+        ? q.options.map((o) => ({ id: o.id, text: o.text }))
+        : [
+            { id: 'A', text: '' },
+            { id: 'B', text: '' },
+            { id: 'C', text: '' },
+            { id: 'D', text: '' },
+          ]
+    setMcqForm({
+      topicId: q.topicId || content?.topics?.[0]?.topicId || '',
+      difficulty: q.difficulty || 'MEDIUM',
+      points: q.points || 1,
+      questionText: q.questionText || '',
+      options: opts,
+      correctOptionId: q.correctOptionId || opts[0]?.id || 'A',
+      explanation: q.explanation || '',
+    })
+    setMcqModalOpen(true)
+  }
+
+  async function handleSaveMcq(e) {
+    e.preventDefault()
+    if (!mcqForm) return
+    const token = localStorage.getItem('cc_token')
+    if (!token) return
+
+    if (!mcqForm.topicId) {
+      setModalError('Please select a topic.')
+      return
+    }
+    const pointsNum = Number(mcqForm.points)
+    if (!Number.isInteger(pointsNum) || pointsNum < 1 || pointsNum > 5) {
+      setModalError('Points must be a whole number between 1 and 5.')
+      return
+    }
+    if (!mcqForm.questionText.trim()) {
+      setModalError('Question text is required.')
+      return
+    }
+    const cleanOptions = mcqForm.options.map((o) => ({
+      id: o.id,
+      text: o.text.trim(),
+    }))
+    if (cleanOptions.some((o) => !o.text)) {
+      setModalError('All 4 option fields must be filled in.')
+      return
+    }
+
+    setSavingMcq(true)
+    setModalError('')
+    try {
+      const url = editingMcqId
+        ? `/api/admin/questions/mcq/${editingMcqId}`
+        : '/api/admin/questions/mcq'
+      const method = editingMcqId ? 'PUT' : 'POST'
+      const res = await fetch(url, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          topicId: Number(mcqForm.topicId),
+          difficulty: mcqForm.difficulty,
+          points: Number(mcqForm.points) || 1,
+          questionText: mcqForm.questionText.trim(),
+          options: cleanOptions,
+          correctOptionId: mcqForm.correctOptionId,
+          explanation: mcqForm.explanation.trim() || null,
+        }),
+      })
+      const payload = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setModalError(payload.message || 'Unable to save MCQ question.')
+        return
+      }
+      setContent((prev) => {
+        if (!prev) return prev
+        const mcqQuestions = editingMcqId
+          ? prev.mcqQuestions.map((q) =>
+              q.questionId === payload.questionId ? payload : q
+            )
+          : [...prev.mcqQuestions, payload]
+        return {
+          ...prev,
+          mcqQuestions,
+          totalMcqCount: mcqQuestions.length,
+          activeMcqCount: mcqQuestions.filter((q) => q.active).length,
+        }
+      })
+      setMcqModalOpen(false)
+    } catch {
+      setModalError('Unable to reach server while saving question.')
+    } finally {
+      setSavingMcq(false)
+    }
+  }
+
   const query = search.trim().toLowerCase()
   const filteredMcqs = (content?.mcqQuestions || []).filter(
     (q) =>
@@ -122,6 +250,20 @@ export default function AdminContent() {
       q.technologyName.toLowerCase().includes(query) ||
       q.topicName.toLowerCase().includes(query)
   )
+
+  const uniqueTopics = (() => {
+    const byLabel = new Map()
+    for (const t of content?.topics || []) {
+      const label = `${t.technologyName} · ${t.topicName}`
+      if (
+        !byLabel.has(label) ||
+        (mcqForm && Number(mcqForm.topicId) === t.topicId)
+      ) {
+        byLabel.set(label, t)
+      }
+    }
+    return Array.from(byLabel.values())
+  })()
 
   return (
     <PortalLayout portal="admin" variant="compact">
@@ -261,6 +403,16 @@ export default function AdminContent() {
             >
               Coding ({filteredCoding.length})
             </button>
+            {activeTab === 'mcq' && (
+              <button
+                type="button"
+                className="cc-btn cc-btn--navy"
+                disabled={!content?.topics?.length}
+                onClick={openAddMcqModal}
+              >
+                + Add MCQ
+              </button>
+            )}
           </div>
         </div>
 
@@ -310,6 +462,14 @@ export default function AdminContent() {
                     <StatusBadge tone={q.active ? 'green' : 'grey'}>
                       {q.active ? 'Active' : 'Inactive'}
                     </StatusBadge>
+                    <button
+                      type="button"
+                      className="cc-btn cc-btn--outline"
+                      onClick={() => openEditMcqModal(q)}
+                      style={{ padding: '6px 12px', fontSize: 12 }}
+                    >
+                      Edit
+                    </button>
                     <button
                       type="button"
                       className="cc-btn cc-btn--outline"
@@ -376,6 +536,240 @@ export default function AdminContent() {
           </div>
         )}
       </section>
+
+      {mcqModalOpen && mcqForm && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => !savingMcq && setMcqModalOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1000,
+            background: 'rgba(0, 0, 0, 0.72)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 24,
+          }}
+        >
+          <div
+            className="cc-card"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              padding: 24,
+              maxWidth: 620,
+              width: '100%',
+              maxHeight: '90vh',
+              overflowY: 'auto',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 16,
+              }}
+            >
+              <h3 style={{ fontSize: 18, fontWeight: 600 }}>
+                {editingMcqId ? 'Edit MCQ Question' : 'Add MCQ Question'}
+              </h3>
+            </div>
+
+            {modalError && (
+              <div
+                role="alert"
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: 6,
+                  marginBottom: 14,
+                  background: 'var(--cc-red-bg)',
+                  color: 'var(--cc-red-text)',
+                  fontSize: 13,
+                }}
+              >
+                {modalError}
+              </div>
+            )}
+
+            <form onSubmit={handleSaveMcq} style={{ display: 'grid', gap: 14 }}>
+              <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
+                <span style={{ fontWeight: 600 }}>Topic</span>
+                <select
+                  className="cc-search-input"
+                  value={mcqForm.topicId}
+                  onChange={(e) =>
+                    setMcqForm((prev) => ({ ...prev, topicId: e.target.value }))
+                  }
+                >
+                  {uniqueTopics.map((t) => (
+                    <option key={t.topicId} value={t.topicId}>
+                      {t.technologyName} · {t.topicName}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 120px',
+                  gap: 12,
+                }}
+              >
+                <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
+                  <span style={{ fontWeight: 600 }}>Difficulty</span>
+                  <select
+                    className="cc-search-input"
+                    style={{ minWidth: 0 }}
+                    value={mcqForm.difficulty}
+                    onChange={(e) =>
+                      setMcqForm((prev) => ({
+                        ...prev,
+                        difficulty: e.target.value,
+                      }))
+                    }
+                  >
+                    <option value="EASY">EASY</option>
+                    <option value="MEDIUM">MEDIUM</option>
+                    <option value="HARD">HARD</option>
+                  </select>
+                </label>
+                <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
+                  <span style={{ fontWeight: 600 }}>Points (1–5)</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={5}
+                    step={1}
+                    className="cc-search-input"
+                    style={{ minWidth: 0 }}
+                    value={mcqForm.points}
+                    onChange={(e) =>
+                      setMcqForm((prev) => ({
+                        ...prev,
+                        points: e.target.value,
+                      }))
+                    }
+                  />
+                </label>
+              </div>
+
+              <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
+                <span style={{ fontWeight: 600 }}>Question Text</span>
+                <textarea
+                  rows={3}
+                  className="cc-search-input"
+                  style={{ width: '100%', resize: 'vertical' }}
+                  value={mcqForm.questionText}
+                  onChange={(e) =>
+                    setMcqForm((prev) => ({
+                      ...prev,
+                      questionText: e.target.value,
+                    }))
+                  }
+                  placeholder="Enter the MCQ question..."
+                />
+              </label>
+
+              <div style={{ display: 'grid', gap: 8 }}>
+                <span style={{ fontSize: 13, fontWeight: 600 }}>
+                  Options &amp; Correct Answer
+                </span>
+                {mcqForm.options.map((opt, idx) => (
+                  <div
+                    key={opt.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                    }}
+                  >
+                    <input
+                      type="radio"
+                      name="correctOptionId"
+                      checked={mcqForm.correctOptionId === opt.id}
+                      onChange={() =>
+                        setMcqForm((prev) => ({
+                          ...prev,
+                          correctOptionId: opt.id,
+                        }))
+                      }
+                      aria-label={`Mark option ${opt.id} as correct`}
+                    />
+                    <span style={{ fontWeight: 600, fontSize: 13, width: 18 }}>
+                      {opt.id}
+                    </span>
+                    <input
+                      type="text"
+                      className="cc-search-input"
+                      style={{ flex: 1, minWidth: 0 }}
+                      value={opt.text}
+                      placeholder={`Option ${opt.id}`}
+                      onChange={(e) => {
+                        const text = e.target.value
+                        setMcqForm((prev) => ({
+                          ...prev,
+                          options: prev.options.map((item, i) =>
+                            i === idx ? { ...item, text } : item
+                          ),
+                        }))
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
+
+              <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
+                <span style={{ fontWeight: 600 }}>Explanation (optional)</span>
+                <textarea
+                  rows={2}
+                  className="cc-search-input"
+                  style={{ width: '100%', resize: 'vertical' }}
+                  value={mcqForm.explanation}
+                  onChange={(e) =>
+                    setMcqForm((prev) => ({
+                      ...prev,
+                      explanation: e.target.value,
+                    }))
+                  }
+                  placeholder="Why is the correct option right?"
+                />
+              </label>
+
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'flex-end',
+                  gap: 10,
+                  marginTop: 6,
+                }}
+              >
+                <button
+                  type="button"
+                  className="cc-btn cc-btn--outline"
+                  disabled={savingMcq}
+                  onClick={() => setMcqModalOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="cc-btn cc-btn--navy"
+                  disabled={savingMcq}
+                >
+                  {savingMcq
+                    ? 'Saving...'
+                    : editingMcqId
+                      ? 'Save Changes'
+                      : 'Create MCQ'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </PortalLayout>
   )
 }

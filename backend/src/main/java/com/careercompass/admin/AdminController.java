@@ -5,11 +5,17 @@ import com.careercompass.admin.dto.AdminContentResponse;
 import com.careercompass.admin.dto.AdminDashboardResponse;
 import com.careercompass.admin.dto.AdminMcqItemDto;
 import com.careercompass.admin.dto.AdminReportsResponse;
+import com.careercompass.admin.dto.SaveMcqQuestionRequest;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -33,6 +39,17 @@ public class AdminController {
     @GetMapping("/reports")
     public ResponseEntity<AdminReportsResponse> getReports() {
         return ResponseEntity.ok(adminService.getReports());
+    }
+
+    @PostMapping("/questions/mcq")
+    public ResponseEntity<AdminMcqItemDto> createMcqQuestion(@Valid @RequestBody SaveMcqQuestionRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(adminService.createMcqQuestion(request));
+    }
+
+    @PutMapping("/questions/mcq/{questionId}")
+    public ResponseEntity<AdminMcqItemDto> updateMcqQuestion(
+            @PathVariable Long questionId, @Valid @RequestBody SaveMcqQuestionRequest request) {
+        return ResponseEntity.ok(adminService.updateMcqQuestion(questionId, request));
     }
 
     @PatchMapping("/questions/mcq/{questionId}/toggle")

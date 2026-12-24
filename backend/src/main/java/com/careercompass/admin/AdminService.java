@@ -6,8 +6,10 @@ import com.careercompass.admin.dto.AdminDashboardResponse;
 import com.careercompass.admin.dto.AdminMcqItemDto;
 import com.careercompass.admin.dto.AdminReportsResponse;
 import com.careercompass.admin.dto.AdminStudentReportDto;
+import com.careercompass.admin.dto.AdminTopicDto;
 import com.careercompass.admin.dto.AdminViolationItemDto;
 import com.careercompass.admin.dto.RecentActivityItemDto;
+import com.careercompass.admin.dto.SaveMcqQuestionRequest;
 import com.careercompass.assessment.Assessment;
 import com.careercompass.assessment.AssessmentRepository;
 import com.careercompass.assessment.AssessmentStatus;
@@ -16,6 +18,8 @@ import com.careercompass.assessment.AssessmentViolationRepository;
 import com.careercompass.assessment.McqQuestion;
 import com.careercompass.assessment.McqQuestionRepository;
 import com.careercompass.career.CareerRepository;
+import com.careercompass.career.Topic;
+import com.careercompass.career.TopicRepository;
 import com.careercompass.coding.CodingQuestion;
 import com.careercompass.coding.CodingQuestionRepository;
 import com.careercompass.common.exception.ResourceNotFoundException;
@@ -48,6 +52,7 @@ public class AdminService {
     private final McqQuestionRepository mcqQuestionRepository;
     private final CodingQuestionRepository codingQuestionRepository;
     private final AssessmentViolationRepository assessmentViolationRepository;
+    private final TopicRepository topicRepository;
 
     @Transactional(readOnly = true)
     public AdminDashboardResponse getDashboardSummary() {
@@ -69,6 +74,13 @@ public class AdminService {
 
     @Transactional(readOnly = true)
     public AdminContentResponse getContentSummary() {
+        List<AdminTopicDto> topics = topicRepository.findAllWithHierarchy().stream()
+                .map(t -> new AdminTopicDto(
+                        t.getTopicId(),
+                        t.getSkill().getTechnology().getTechnologyName(),
+                        t.getSkill().getSkillName(),
+                        t.getTopicName()))
+                .toList();
         List<AdminMcqItemDto> mcqs = mcqQuestionRepository.findAllWithHierarchy().stream()
                 .map(this::toMcqDto)
                 .toList();
@@ -79,7 +91,60 @@ public class AdminService {
         long activeMcq = mcqs.stream().filter(AdminMcqItemDto::active).count();
         long activeCoding = codings.stream().filter(AdminCodingItemDto::active).count();
 
-        return new AdminContentResponse(mcqs.size(), activeMcq, codings.size(), activeCoding, mcqs, codings);
+        return new AdminContentResponse(mcqs.size(), activeMcq, codings.size(), activeCoding, topics, mcqs, codings);
+    }
+
+    @Transactional
+    public AdminMcqItemDto createMcqQuestion(SaveMcqQuestionRequest request) {
+        Topic topic = findTopicWithHierarchy(request.topicId());
+        validateMcqOptions(request);
+
+        McqQuestion question = McqQuestion.builder()
+                .topic(topic)
+                .difficulty(request.difficulty())
+                .questionText(request.questionText().trim())
+                .options(request.options())
+                .correctOptionId(request.correctOptionId().trim())
+                .explanation(
+                        request.explanation() != null ? request.explanation().trim() : null)
+                .points(request.points() != null ? request.points() : 1)
+                .active(true)
+                .build();
+
+        return toMcqDto(mcqQuestionRepository.save(question));
+    }
+
+    @Transactional
+    public AdminMcqItemDto updateMcqQuestion(Long questionId, SaveMcqQuestionRequest request) {
+        McqQuestion question = mcqQuestionRepository
+                .findById(questionId)
+                .orElseThrow(() -> new ResourceNotFoundException("MCQ question not found"));
+        Topic topic = findTopicWithHierarchy(request.topicId());
+        validateMcqOptions(request);
+
+        question.setTopic(topic);
+        question.setDifficulty(request.difficulty());
+        question.setQuestionText(request.questionText().trim());
+        question.setOptions(request.options());
+        question.setCorrectOptionId(request.correctOptionId().trim());
+        question.setExplanation(
+                request.explanation() != null ? request.explanation().trim() : null);
+        question.setPoints(request.points() != null ? request.points() : 1);
+
+        return toMcqDto(mcqQuestionRepository.save(question));
+    }
+
+    private Topic findTopicWithHierarchy(Long topicId) {
+        return topicRepository.findById(topicId).orElseThrow(() -> new ResourceNotFoundException("Topic not found"));
+    }
+
+    private void validateMcqOptions(SaveMcqQuestionRequest request) {
+        boolean matchesOption = request.options().stream()
+                .anyMatch(opt -> opt.id() != null
+                        && opt.id().equals(request.correctOptionId().trim()));
+        if (!matchesOption) {
+            throw new IllegalArgumentException("Correct option ID must match one of the provided options");
+        }
     }
 
     @Transactional(readOnly = true)
@@ -119,10 +184,14 @@ public class AdminService {
     private AdminMcqItemDto toMcqDto(McqQuestion q) {
         return new AdminMcqItemDto(
                 q.getQuestionId(),
+                q.getTopic().getTopicId(),
                 q.getTopic().getSkill().getTechnology().getTechnologyName(),
                 q.getTopic().getTopicName(),
                 q.getDifficulty().name(),
                 q.getQuestionText(),
+                q.getOptions(),
+                q.getCorrectOptionId(),
+                q.getExplanation(),
                 q.getPoints(),
                 q.isActive());
     }

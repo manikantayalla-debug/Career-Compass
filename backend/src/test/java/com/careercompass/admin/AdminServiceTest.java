@@ -10,12 +10,14 @@ import com.careercompass.admin.dto.AdminContentResponse;
 import com.careercompass.admin.dto.AdminDashboardResponse;
 import com.careercompass.admin.dto.AdminMcqItemDto;
 import com.careercompass.admin.dto.AdminReportsResponse;
+import com.careercompass.admin.dto.SaveMcqQuestionRequest;
 import com.careercompass.assessment.Assessment;
 import com.careercompass.assessment.AssessmentRepository;
 import com.careercompass.assessment.AssessmentStatus;
 import com.careercompass.assessment.AssessmentViolation;
 import com.careercompass.assessment.AssessmentViolationRepository;
 import com.careercompass.assessment.Difficulty;
+import com.careercompass.assessment.McqOption;
 import com.careercompass.assessment.McqQuestion;
 import com.careercompass.assessment.McqQuestionRepository;
 import com.careercompass.assessment.ViolationType;
@@ -24,6 +26,7 @@ import com.careercompass.career.CareerRepository;
 import com.careercompass.career.Skill;
 import com.careercompass.career.Technology;
 import com.careercompass.career.Topic;
+import com.careercompass.career.TopicRepository;
 import com.careercompass.coding.CodingQuestion;
 import com.careercompass.coding.CodingQuestionRepository;
 import com.careercompass.skillgap.ReadinessResult;
@@ -66,6 +69,9 @@ class AdminServiceTest {
 
     @Mock
     private AssessmentViolationRepository assessmentViolationRepository;
+
+    @Mock
+    private TopicRepository topicRepository;
 
     @InjectMocks
     private AdminService adminService;
@@ -130,6 +136,7 @@ class AdminServiceTest {
                 .active(false)
                 .build();
 
+        when(topicRepository.findAllWithHierarchy()).thenReturn(List.of(topic));
         when(mcqQuestionRepository.findAllWithHierarchy()).thenReturn(List.of(mcq));
         when(codingQuestionRepository.findAllWithHierarchy()).thenReturn(List.of(coding));
 
@@ -205,6 +212,43 @@ class AdminServiceTest {
         assertEquals(75, response.studentReports().get(0).readiness());
         assertEquals(1, response.violations().size());
         assertEquals("FULLSCREEN_EXIT", response.violations().get(0).violationType());
+    }
+
+    @Test
+    void createAndUpdateMcqQuestion_savesAndReturnsDto() {
+        Topic topic = buildTopic("Java", "Collections");
+        topic.setTopicId(2L);
+        List<McqOption> options = List.of(
+                new McqOption("A", "List"),
+                new McqOption("B", "Set"),
+                new McqOption("C", "Map"),
+                new McqOption("D", "Queue"));
+        SaveMcqQuestionRequest request = new SaveMcqQuestionRequest(
+                2L, Difficulty.EASY, "Which guarantees uniqueness?", options, "B", "Set forbids duplicates", 1);
+
+        when(topicRepository.findById(2L)).thenReturn(Optional.of(topic));
+        when(mcqQuestionRepository.save(any(McqQuestion.class))).thenAnswer(inv -> {
+            McqQuestion q = inv.getArgument(0);
+            if (q.getQuestionId() == null) {
+                q.setQuestionId(99L);
+            }
+            return q;
+        });
+
+        AdminMcqItemDto created = adminService.createMcqQuestion(request);
+        assertEquals(99L, created.questionId());
+        assertEquals("B", created.correctOptionId());
+
+        McqQuestion existing =
+                McqQuestion.builder().questionId(99L).topic(topic).build();
+        when(mcqQuestionRepository.findById(99L)).thenReturn(Optional.of(existing));
+
+        SaveMcqQuestionRequest updateReq = new SaveMcqQuestionRequest(
+                2L, Difficulty.MEDIUM, "Updated question?", options, "A", "Updated explanation", 2);
+        AdminMcqItemDto updated = adminService.updateMcqQuestion(99L, updateReq);
+        assertEquals("Updated question?", updated.questionText());
+        assertEquals("MEDIUM", updated.difficulty());
+        assertEquals(2, updated.points());
     }
 
     private Topic buildTopic(String techName, String topicName) {
