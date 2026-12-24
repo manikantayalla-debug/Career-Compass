@@ -10,9 +10,11 @@ import com.careercompass.admin.dto.AdminContentResponse;
 import com.careercompass.admin.dto.AdminDashboardResponse;
 import com.careercompass.admin.dto.AdminMcqItemDto;
 import com.careercompass.admin.dto.AdminReportsResponse;
+import com.careercompass.admin.dto.AssessmentTimeLimitsDto;
 import com.careercompass.admin.dto.SaveMcqQuestionRequest;
 import com.careercompass.assessment.Assessment;
 import com.careercompass.assessment.AssessmentRepository;
+import com.careercompass.assessment.AssessmentSettingsService;
 import com.careercompass.assessment.AssessmentStatus;
 import com.careercompass.assessment.AssessmentViolation;
 import com.careercompass.assessment.AssessmentViolationRepository;
@@ -72,6 +74,9 @@ class AdminServiceTest {
 
     @Mock
     private TopicRepository topicRepository;
+
+    @Mock
+    private AssessmentSettingsService assessmentSettingsService;
 
     @InjectMocks
     private AdminService adminService;
@@ -249,6 +254,17 @@ class AdminServiceTest {
         assertEquals("Updated question?", updated.questionText());
         assertEquals("MEDIUM", updated.difficulty());
         assertEquals(2, updated.points());
+    }
+
+    @Test
+    void getAndUpdateTimeLimits_delegatesToSettingsService() {
+        when(assessmentSettingsService.getMcqDurationMinutes()).thenReturn(25);
+        when(assessmentSettingsService.getCodingDurationMinutes()).thenReturn(45);
+
+        AssessmentTimeLimitsDto result = adminService.updateTimeLimits(new AssessmentTimeLimitsDto(25, 45));
+
+        assertEquals(25, result.mcqDurationMinutes());
+        assertEquals(45, result.codingDurationMinutes());
     }
 
     private Topic buildTopic(String techName, String topicName) {

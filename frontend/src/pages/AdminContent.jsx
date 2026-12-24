@@ -18,6 +18,12 @@ export default function AdminContent() {
   const [mcqForm, setMcqForm] = useState(null)
   const [savingMcq, setSavingMcq] = useState(false)
   const [modalError, setModalError] = useState('')
+  const [timeLimits, setTimeLimits] = useState({
+    mcqDurationMinutes: 20,
+    codingDurationMinutes: 30,
+  })
+  const [savingLimits, setSavingLimits] = useState(false)
+  const [limitsSuccess, setLimitsSuccess] = useState('')
 
   useEffect(() => {
     const token = localStorage.getItem('cc_token')
@@ -32,16 +38,21 @@ export default function AdminContent() {
     Promise.all([
       fetch('/api/careers', { headers }),
       fetch('/api/admin/content', { headers }),
+      fetch('/api/admin/settings/time-limits', { headers }),
     ])
-      .then(async ([careersRes, contentRes]) => {
-        if (careersRes.status === 401 || contentRes.status === 401) {
+      .then(async ([careersRes, contentRes, limitsRes]) => {
+        if (
+          careersRes.status === 401 ||
+          contentRes.status === 401 ||
+          limitsRes.status === 401
+        ) {
           localStorage.removeItem('cc_token')
           localStorage.removeItem('cc_user')
           localStorage.removeItem('cc_onboarding_complete')
           navigate('/login', { replace: true })
           return
         }
-        if (contentRes.status === 403) {
+        if (contentRes.status === 403 || limitsRes.status === 403) {
           navigate('/', { replace: true })
           return
         }
@@ -54,6 +65,15 @@ export default function AdminContent() {
           if (!cancelled) setContent(payload)
         } else if (!cancelled) {
           setError('Unable to load question bank.')
+        }
+        if (limitsRes.ok) {
+          const limits = await limitsRes.json().catch(() => null)
+          if (!cancelled && limits) {
+            setTimeLimits({
+              mcqDurationMinutes: limits.mcqDurationMinutes ?? 20,
+              codingDurationMinutes: limits.codingDurationMinutes ?? 30,
+            })
+          }
         }
       })
       .catch(() => {
@@ -235,6 +255,55 @@ export default function AdminContent() {
     }
   }
 
+  async function handleSaveTimeLimits(e) {
+    e.preventDefault()
+    const token = localStorage.getItem('cc_token')
+    if (!token) return
+    const mcq = Number(timeLimits.mcqDurationMinutes)
+    const coding = Number(timeLimits.codingDurationMinutes)
+    if (
+      !Number.isInteger(mcq) ||
+      mcq < 5 ||
+      mcq > 180 ||
+      !Number.isInteger(coding) ||
+      coding < 5 ||
+      coding > 180
+    ) {
+      setError('Time limits must be whole numbers between 5 and 180 minutes.')
+      return
+    }
+    setSavingLimits(true)
+    setError('')
+    setLimitsSuccess('')
+    try {
+      const res = await fetch('/api/admin/settings/time-limits', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          mcqDurationMinutes: mcq,
+          codingDurationMinutes: coding,
+        }),
+      })
+      const payload = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setError(payload.message || 'Unable to save time limits.')
+        return
+      }
+      setTimeLimits({
+        mcqDurationMinutes: payload.mcqDurationMinutes,
+        codingDurationMinutes: payload.codingDurationMinutes,
+      })
+      setLimitsSuccess('Assessment time limits saved.')
+    } catch {
+      setError('Unable to reach server while saving time limits.')
+    } finally {
+      setSavingLimits(false)
+    }
+  }
+
   const query = search.trim().toLowerCase()
   const filteredMcqs = (content?.mcqQuestions || []).filter(
     (q) =>
@@ -289,6 +358,88 @@ export default function AdminContent() {
           {error}
         </div>
       )}
+
+      <section className="cc-card" style={{ padding: 24, marginBottom: 20 }}>
+        <h2 style={{ fontSize: 18, fontWeight: 600, marginBottom: 6 }}>
+          Assessment Time Limits
+        </h2>
+        <p style={{ fontSize: 13, color: 'var(--cc-muted)', marginBottom: 16 }}>
+          Set how many minutes students get for newly started MCQ and Coding
+          assessments (5–180 minutes).
+        </p>
+
+        {limitsSuccess && (
+          <div
+            role="status"
+            style={{
+              padding: '10px 12px',
+              borderRadius: 6,
+              marginBottom: 14,
+              background: 'var(--cc-green-bg)',
+              color: 'var(--cc-green-text)',
+              fontSize: 13,
+            }}
+          >
+            {limitsSuccess}
+          </div>
+        )}
+
+        <form
+          onSubmit={handleSaveTimeLimits}
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'flex-end',
+            gap: 14,
+          }}
+        >
+          <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
+            <span style={{ fontWeight: 600 }}>MCQ Time Limit (minutes)</span>
+            <input
+              type="number"
+              min={5}
+              max={180}
+              step={1}
+              className="cc-search-input"
+              style={{ minWidth: 180 }}
+              value={timeLimits.mcqDurationMinutes}
+              onChange={(e) => {
+                setLimitsSuccess('')
+                setTimeLimits((prev) => ({
+                  ...prev,
+                  mcqDurationMinutes: e.target.value,
+                }))
+              }}
+            />
+          </label>
+          <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
+            <span style={{ fontWeight: 600 }}>Coding Time Limit (minutes)</span>
+            <input
+              type="number"
+              min={5}
+              max={180}
+              step={1}
+              className="cc-search-input"
+              style={{ minWidth: 180 }}
+              value={timeLimits.codingDurationMinutes}
+              onChange={(e) => {
+                setLimitsSuccess('')
+                setTimeLimits((prev) => ({
+                  ...prev,
+                  codingDurationMinutes: e.target.value,
+                }))
+              }}
+            />
+          </label>
+          <button
+            type="submit"
+            className="cc-btn cc-btn--navy"
+            disabled={savingLimits}
+          >
+            {savingLimits ? 'Saving...' : 'Save Time Limits'}
+          </button>
+        </form>
+      </section>
 
       <section className="cc-card" style={{ padding: 24 }}>
         <h2 style={{ fontSize: 18, fontWeight: 600, marginBottom: 14 }}>

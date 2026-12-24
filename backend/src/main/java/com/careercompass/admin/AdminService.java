@@ -8,10 +8,12 @@ import com.careercompass.admin.dto.AdminReportsResponse;
 import com.careercompass.admin.dto.AdminStudentReportDto;
 import com.careercompass.admin.dto.AdminTopicDto;
 import com.careercompass.admin.dto.AdminViolationItemDto;
+import com.careercompass.admin.dto.AssessmentTimeLimitsDto;
 import com.careercompass.admin.dto.RecentActivityItemDto;
 import com.careercompass.admin.dto.SaveMcqQuestionRequest;
 import com.careercompass.assessment.Assessment;
 import com.careercompass.assessment.AssessmentRepository;
+import com.careercompass.assessment.AssessmentSettingsService;
 import com.careercompass.assessment.AssessmentStatus;
 import com.careercompass.assessment.AssessmentViolation;
 import com.careercompass.assessment.AssessmentViolationRepository;
@@ -53,6 +55,7 @@ public class AdminService {
     private final CodingQuestionRepository codingQuestionRepository;
     private final AssessmentViolationRepository assessmentViolationRepository;
     private final TopicRepository topicRepository;
+    private final AssessmentSettingsService assessmentSettingsService;
 
     @Transactional(readOnly = true)
     public AdminDashboardResponse getDashboardSummary() {
@@ -159,6 +162,17 @@ public class AdminService {
                 .toList();
 
         return new AdminReportsResponse(studentReports, violations);
+    }
+
+    public AssessmentTimeLimitsDto getTimeLimits() {
+        return new AssessmentTimeLimitsDto(
+                assessmentSettingsService.getMcqDurationMinutes(),
+                assessmentSettingsService.getCodingDurationMinutes());
+    }
+
+    public AssessmentTimeLimitsDto updateTimeLimits(AssessmentTimeLimitsDto request) {
+        assessmentSettingsService.updateTimeLimits(request.mcqDurationMinutes(), request.codingDurationMinutes());
+        return getTimeLimits();
     }
 
     @Transactional

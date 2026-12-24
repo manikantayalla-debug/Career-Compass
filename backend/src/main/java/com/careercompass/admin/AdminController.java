@@ -5,6 +5,7 @@ import com.careercompass.admin.dto.AdminContentResponse;
 import com.careercompass.admin.dto.AdminDashboardResponse;
 import com.careercompass.admin.dto.AdminMcqItemDto;
 import com.careercompass.admin.dto.AdminReportsResponse;
+import com.careercompass.admin.dto.AssessmentTimeLimitsDto;
 import com.careercompass.admin.dto.SaveMcqQuestionRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -39,6 +40,17 @@ public class AdminController {
     @GetMapping("/reports")
     public ResponseEntity<AdminReportsResponse> getReports() {
         return ResponseEntity.ok(adminService.getReports());
+    }
+
+    @GetMapping("/settings/time-limits")
+    public ResponseEntity<AssessmentTimeLimitsDto> getTimeLimits() {
+        return ResponseEntity.ok(adminService.getTimeLimits());
+    }
+
+    @PutMapping("/settings/time-limits")
+    public ResponseEntity<AssessmentTimeLimitsDto> updateTimeLimits(
+            @Valid @RequestBody AssessmentTimeLimitsDto request) {
+        return ResponseEntity.ok(adminService.updateTimeLimits(request));
     }
 
     @PostMapping("/questions/mcq")

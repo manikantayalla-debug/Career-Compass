@@ -21,6 +21,7 @@ export default function BaselineMcqAssessment() {
   const [answers, setAnswers] = useState({})
   const [viewedIds, setViewedIds] = useState([])
   const [timeLeftMs, setTimeLeftMs] = useState(20 * 60 * 1000)
+  const [mcqDurationMinutes, setMcqDurationMinutes] = useState(20)
   const [loading, setLoading] = useState(true)
   const [wantsToStart, setWantsToStart] = useState(false)
   const [starting, setStarting] = useState(false)
@@ -95,9 +96,10 @@ export default function BaselineMcqAssessment() {
     async function loadPrecheck() {
       try {
         const headers = { Authorization: `Bearer ${token}` }
-        const [selectionRes, latestRes] = await Promise.all([
+        const [selectionRes, latestRes, limitsRes] = await Promise.all([
           fetch('/api/careers/selection', { headers }),
           fetch('/api/assessments/latest', { headers }),
+          fetch('/api/assessments/time-limits', { headers }),
         ])
         if (selectionRes.status === 401 || latestRes.status === 401) {
           localStorage.removeItem('cc_token')
@@ -105,6 +107,13 @@ export default function BaselineMcqAssessment() {
           localStorage.removeItem('cc_onboarding_complete')
           navigate('/login', { replace: true })
           return
+        }
+        if (limitsRes.ok) {
+          const limits = await limitsRes.json().catch(() => null)
+          if (!cancelled && limits?.mcqDurationMinutes) {
+            setMcqDurationMinutes(limits.mcqDurationMinutes)
+            setTimeLeftMs(limits.mcqDurationMinutes * 60 * 1000)
+          }
         }
         if (selectionRes.ok) {
           const sel = await selectionRes.json()
@@ -415,8 +424,9 @@ export default function BaselineMcqAssessment() {
               Baseline MCQ Assessment{careerName ? ` (${careerName})` : ''}
             </h1>
             <p className="portal-subtitle" style={{ marginTop: 8 }}>
-              Review the assessment details below. Your 20-minute timer will
-              only start after you proceed and enable proctoring.
+              Review the assessment details below. Your {mcqDurationMinutes}
+              -minute timer will only start after you proceed and enable
+              proctoring.
             </p>
             <ul
               style={{
@@ -432,8 +442,8 @@ export default function BaselineMcqAssessment() {
                 tailored to your selected technologies.
               </li>
               <li>
-                <strong>Duration:</strong> 20 minutes with automatic answer
-                saving.
+                <strong>Duration:</strong> {mcqDurationMinutes} minutes with
+                automatic answer saving.
               </li>
               <li>
                 <strong>Proctoring:</strong> Entire-screen share and fullscreen
@@ -486,9 +496,9 @@ export default function BaselineMcqAssessment() {
               Baseline MCQ Assessment{careerName ? ` (${careerName})` : ''}
             </h1>
             <p className="portal-subtitle" style={{ marginTop: 8 }}>
-              Your 20-minute timer will only begin after you click Start below.
-              To prevent switching tabs or glancing at other apps, this
-              assessment requires:
+              Your {mcqDurationMinutes}-minute timer will only begin after you
+              click Start below. To prevent switching tabs or glancing at other
+              apps, this assessment requires:
             </p>
             <ul
               style={{
