@@ -10,6 +10,7 @@ export default function AdminContent() {
   const [content, setContent] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [sectionTab, setSectionTab] = useState('questions')
   const [activeTab, setActiveTab] = useState('mcq')
   const [search, setSearch] = useState('')
   const [togglingKey, setTogglingKey] = useState('')
@@ -342,6 +343,30 @@ export default function AdminContent() {
         subtitle="Manage career tracks, technologies, and active assessment questions."
       />
 
+      <nav className="cc-subnav" aria-label="Content management sections">
+        <button
+          type="button"
+          className={`cc-subnav-tab${sectionTab === 'questions' ? ' cc-subnav-tab--active' : ''}`}
+          onClick={() => setSectionTab('questions')}
+        >
+          Question Bank
+        </button>
+        <button
+          type="button"
+          className={`cc-subnav-tab${sectionTab === 'tracks' ? ' cc-subnav-tab--active' : ''}`}
+          onClick={() => setSectionTab('tracks')}
+        >
+          Career &amp; Technologies
+        </button>
+        <button
+          type="button"
+          className={`cc-subnav-tab${sectionTab === 'limits' ? ' cc-subnav-tab--active' : ''}`}
+          onClick={() => setSectionTab('limits')}
+        >
+          Time Limit Settings
+        </button>
+      </nav>
+
       {error && (
         <div
           className="cc-card"
@@ -359,228 +384,306 @@ export default function AdminContent() {
         </div>
       )}
 
-      <section className="cc-card" style={{ padding: 24, marginBottom: 20 }}>
-        <h2 style={{ fontSize: 18, fontWeight: 600, marginBottom: 6 }}>
-          Assessment Time Limits
-        </h2>
-        <p style={{ fontSize: 13, color: 'var(--cc-muted)', marginBottom: 16 }}>
-          Set how many minutes students get for newly started MCQ and Coding
-          assessments (5–180 minutes).
-        </p>
+      {sectionTab === 'limits' && (
+        <section className="cc-card" style={{ padding: 24 }}>
+          <h2 style={{ fontSize: 18, fontWeight: 600, marginBottom: 6 }}>
+            Assessment Time Limits
+          </h2>
+          <p
+            style={{ fontSize: 13, color: 'var(--cc-muted)', marginBottom: 16 }}
+          >
+            Set how many minutes students get for newly started MCQ and Coding
+            assessments (5–180 minutes).
+          </p>
 
-        {limitsSuccess && (
-          <div
-            role="status"
+          {limitsSuccess && (
+            <div
+              role="status"
+              style={{
+                padding: '10px 12px',
+                borderRadius: 6,
+                marginBottom: 14,
+                background: 'var(--cc-green-bg)',
+                color: 'var(--cc-green-text)',
+                fontSize: 13,
+              }}
+            >
+              {limitsSuccess}
+            </div>
+          )}
+
+          <form
+            onSubmit={handleSaveTimeLimits}
             style={{
-              padding: '10px 12px',
-              borderRadius: 6,
-              marginBottom: 14,
-              background: 'var(--cc-green-bg)',
-              color: 'var(--cc-green-text)',
-              fontSize: 13,
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'flex-end',
+              gap: 14,
             }}
           >
-            {limitsSuccess}
-          </div>
-        )}
-
-        <form
-          onSubmit={handleSaveTimeLimits}
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'flex-end',
-            gap: 14,
-          }}
-        >
-          <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
-            <span style={{ fontWeight: 600 }}>MCQ Time Limit (minutes)</span>
-            <input
-              type="number"
-              min={5}
-              max={180}
-              step={1}
-              className="cc-search-input"
-              style={{ minWidth: 180 }}
-              value={timeLimits.mcqDurationMinutes}
-              onChange={(e) => {
-                setLimitsSuccess('')
-                setTimeLimits((prev) => ({
-                  ...prev,
-                  mcqDurationMinutes: e.target.value,
-                }))
-              }}
-            />
-          </label>
-          <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
-            <span style={{ fontWeight: 600 }}>Coding Time Limit (minutes)</span>
-            <input
-              type="number"
-              min={5}
-              max={180}
-              step={1}
-              className="cc-search-input"
-              style={{ minWidth: 180 }}
-              value={timeLimits.codingDurationMinutes}
-              onChange={(e) => {
-                setLimitsSuccess('')
-                setTimeLimits((prev) => ({
-                  ...prev,
-                  codingDurationMinutes: e.target.value,
-                }))
-              }}
-            />
-          </label>
-          <button
-            type="submit"
-            className="cc-btn cc-btn--navy"
-            disabled={savingLimits}
-          >
-            {savingLimits ? 'Saving...' : 'Save Time Limits'}
-          </button>
-        </form>
-      </section>
-
-      <section className="cc-card" style={{ padding: 24 }}>
-        <h2 style={{ fontSize: 18, fontWeight: 600, marginBottom: 14 }}>
-          Career Tracks &amp; Technologies
-        </h2>
-
-        {loading ? (
-          <p style={{ fontSize: 14, color: 'var(--cc-muted)' }}>
-            Loading career tracks...
-          </p>
-        ) : careers.length === 0 ? (
-          <p style={{ fontSize: 14, color: 'var(--cc-muted)' }}>
-            No career tracks loaded. Make sure you are signed in and the backend
-            is running.
-          </p>
-        ) : (
-          <div style={{ display: 'grid', gap: 16 }}>
-            {careers.map((career) => (
-              <div
-                key={career.id}
-                style={{
-                  padding: 16,
-                  borderRadius: 8,
-                  border: '1px solid var(--cc-border)',
+            <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
+              <span style={{ fontWeight: 600 }}>MCQ Time Limit (minutes)</span>
+              <input
+                type="number"
+                min={5}
+                max={180}
+                step={1}
+                className="cc-search-input"
+                style={{ minWidth: 180 }}
+                value={timeLimits.mcqDurationMinutes}
+                onChange={(e) => {
+                  setLimitsSuccess('')
+                  setTimeLimits((prev) => ({
+                    ...prev,
+                    mcqDurationMinutes: e.target.value,
+                  }))
                 }}
-              >
+              />
+            </label>
+            <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
+              <span style={{ fontWeight: 600 }}>
+                Coding Time Limit (minutes)
+              </span>
+              <input
+                type="number"
+                min={5}
+                max={180}
+                step={1}
+                className="cc-search-input"
+                style={{ minWidth: 180 }}
+                value={timeLimits.codingDurationMinutes}
+                onChange={(e) => {
+                  setLimitsSuccess('')
+                  setTimeLimits((prev) => ({
+                    ...prev,
+                    codingDurationMinutes: e.target.value,
+                  }))
+                }}
+              />
+            </label>
+            <button
+              type="submit"
+              className="cc-btn cc-btn--navy"
+              disabled={savingLimits}
+            >
+              {savingLimits ? 'Saving...' : 'Save Time Limits'}
+            </button>
+          </form>
+        </section>
+      )}
+
+      {sectionTab === 'tracks' && (
+        <section className="cc-card" style={{ padding: 24 }}>
+          <h2 style={{ fontSize: 18, fontWeight: 600, marginBottom: 14 }}>
+            Career Tracks &amp; Technologies
+          </h2>
+
+          {loading ? (
+            <p style={{ fontSize: 14, color: 'var(--cc-muted)' }}>
+              Loading career tracks...
+            </p>
+          ) : careers.length === 0 ? (
+            <p style={{ fontSize: 14, color: 'var(--cc-muted)' }}>
+              No career tracks loaded. Make sure you are signed in and the
+              backend is running.
+            </p>
+          ) : (
+            <div style={{ display: 'grid', gap: 16 }}>
+              {careers.map((career) => (
                 <div
+                  key={career.id}
                   style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    marginBottom: 8,
+                    padding: 16,
+                    borderRadius: 8,
+                    border: '1px solid var(--cc-border)',
                   }}
                 >
-                  <h3 style={{ fontSize: 16, fontWeight: 600 }}>
-                    {career.name}
-                  </h3>
-                  <StatusBadge tone="blue">{career.type}</StatusBadge>
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      marginBottom: 8,
+                    }}
+                  >
+                    <h3 style={{ fontSize: 16, fontWeight: 600 }}>
+                      {career.name}
+                    </h3>
+                    <StatusBadge tone="blue">{career.type}</StatusBadge>
+                  </div>
+                  <p
+                    style={{
+                      fontSize: 13,
+                      color: 'var(--cc-muted)',
+                      marginBottom: 12,
+                    }}
+                  >
+                    {career.description}
+                  </p>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                    {career.technologies?.map((tech) => (
+                      <StatusBadge key={tech.id} tone="grey">
+                        {tech.name}
+                      </StatusBadge>
+                    ))}
+                  </div>
                 </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {sectionTab === 'questions' && (
+        <section className="cc-card" style={{ padding: 24 }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: 12,
+              marginBottom: 16,
+            }}
+          >
+            <div>
+              <h2 style={{ fontSize: 18, fontWeight: 600 }}>Question Bank</h2>
+              {content && (
                 <p
                   style={{
                     fontSize: 13,
                     color: 'var(--cc-muted)',
-                    marginBottom: 12,
+                    marginTop: 4,
                   }}
                 >
-                  {career.description}
+                  MCQ: {content.activeMcqCount}/{content.totalMcqCount} active ·
+                  Coding: {content.activeCodingCount}/{content.totalCodingCount}{' '}
+                  active
                 </p>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  {career.technologies?.map((tech) => (
-                    <StatusBadge key={tech.id} tone="grey">
-                      {tech.name}
-                    </StatusBadge>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+              )}
+            </div>
 
-      <section className="cc-card" style={{ padding: 24, marginTop: 20 }}>
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: 12,
-            marginBottom: 16,
-          }}
-        >
-          <div>
-            <h2 style={{ fontSize: 18, fontWeight: 600 }}>Question Bank</h2>
-            {content && (
-              <p
-                style={{ fontSize: 13, color: 'var(--cc-muted)', marginTop: 4 }}
-              >
-                MCQ: {content.activeMcqCount}/{content.totalMcqCount} active ·
-                Coding: {content.activeCodingCount}/{content.totalCodingCount}{' '}
-                active
-              </p>
-            )}
-          </div>
-
-          <div
-            style={{
-              display: 'flex',
-              gap: 8,
-              alignItems: 'center',
-              flexWrap: 'wrap',
-            }}
-          >
-            <input
-              type="search"
-              className="cc-search-input"
-              placeholder="Filter by tech, topic, or title..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            <button
-              type="button"
-              className={`cc-btn ${activeTab === 'mcq' ? 'cc-btn--navy' : 'cc-btn--outline'}`}
-              onClick={() => setActiveTab('mcq')}
+            <div
+              style={{
+                display: 'flex',
+                gap: 8,
+                alignItems: 'center',
+                flexWrap: 'wrap',
+              }}
             >
-              MCQ ({filteredMcqs.length})
-            </button>
-            <button
-              type="button"
-              className={`cc-btn ${activeTab === 'coding' ? 'cc-btn--navy' : 'cc-btn--outline'}`}
-              onClick={() => setActiveTab('coding')}
-            >
-              Coding ({filteredCoding.length})
-            </button>
-            {activeTab === 'mcq' && (
+              <input
+                type="search"
+                className="cc-search-input"
+                placeholder="Filter by tech, topic, or title..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
               <button
                 type="button"
-                className="cc-btn cc-btn--navy"
-                disabled={!content?.topics?.length}
-                onClick={openAddMcqModal}
+                className={`cc-btn ${activeTab === 'mcq' ? 'cc-btn--navy' : 'cc-btn--outline'}`}
+                onClick={() => setActiveTab('mcq')}
               >
-                + Add MCQ
+                MCQ ({filteredMcqs.length})
               </button>
-            )}
+              <button
+                type="button"
+                className={`cc-btn ${activeTab === 'coding' ? 'cc-btn--navy' : 'cc-btn--outline'}`}
+                onClick={() => setActiveTab('coding')}
+              >
+                Coding ({filteredCoding.length})
+              </button>
+              {activeTab === 'mcq' && (
+                <button
+                  type="button"
+                  className="cc-btn cc-btn--navy"
+                  disabled={!content?.topics?.length}
+                  onClick={openAddMcqModal}
+                >
+                  + Add MCQ
+                </button>
+              )}
+            </div>
           </div>
-        </div>
 
-        {loading ? (
-          <p style={{ fontSize: 14, color: 'var(--cc-muted)' }}>
-            Loading question bank...
-          </p>
-        ) : activeTab === 'mcq' ? (
-          filteredMcqs.length === 0 ? (
+          {loading ? (
             <p style={{ fontSize: 14, color: 'var(--cc-muted)' }}>
-              No matching MCQ questions found.
+              Loading question bank...
+            </p>
+          ) : activeTab === 'mcq' ? (
+            filteredMcqs.length === 0 ? (
+              <p style={{ fontSize: 14, color: 'var(--cc-muted)' }}>
+                No matching MCQ questions found.
+              </p>
+            ) : (
+              <div style={{ display: 'grid', gap: 10 }}>
+                {filteredMcqs.map((q) => (
+                  <div
+                    key={q.questionId}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      padding: '12px 16px',
+                      borderRadius: 8,
+                      border: '1px solid var(--cc-border)',
+                      gap: 12,
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <div style={{ flex: 1, minWidth: 240 }}>
+                      <div style={{ fontSize: 14, fontWeight: 600 }}>
+                        {q.questionText}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 12,
+                          color: 'var(--cc-muted)',
+                          marginTop: 4,
+                        }}
+                      >
+                        {q.technologyName} · {q.topicName} · {q.difficulty} ·{' '}
+                        {q.points} pt
+                      </div>
+                    </div>
+                    <div
+                      style={{ display: 'flex', alignItems: 'center', gap: 10 }}
+                    >
+                      <StatusBadge tone={q.active ? 'green' : 'grey'}>
+                        {q.active ? 'Active' : 'Inactive'}
+                      </StatusBadge>
+                      <button
+                        type="button"
+                        className="cc-btn cc-btn--outline"
+                        onClick={() => openEditMcqModal(q)}
+                        style={{ padding: '6px 12px', fontSize: 12 }}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="cc-btn cc-btn--outline"
+                        disabled={togglingKey === `mcq-${q.questionId}`}
+                        onClick={() =>
+                          handleToggleQuestion('mcq', q.questionId)
+                        }
+                        style={{ padding: '6px 12px', fontSize: 12 }}
+                      >
+                        {q.active ? 'Disable' : 'Enable'}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )
+          ) : filteredCoding.length === 0 ? (
+            <p style={{ fontSize: 14, color: 'var(--cc-muted)' }}>
+              No matching coding problems found.
             </p>
           ) : (
             <div style={{ display: 'grid', gap: 10 }}>
-              {filteredMcqs.map((q) => (
+              {filteredCoding.map((q) => (
                 <div
-                  key={q.questionId}
+                  key={q.codingId}
                   style={{
                     display: 'flex',
                     justifyContent: 'space-between',
@@ -594,7 +697,7 @@ export default function AdminContent() {
                 >
                   <div style={{ flex: 1, minWidth: 240 }}>
                     <div style={{ fontSize: 14, fontWeight: 600 }}>
-                      {q.questionText}
+                      {q.title}
                     </div>
                     <div
                       style={{
@@ -604,7 +707,7 @@ export default function AdminContent() {
                       }}
                     >
                       {q.technologyName} · {q.topicName} · {q.difficulty} ·{' '}
-                      {q.points} pt
+                      {q.points} pts
                     </div>
                   </div>
                   <div
@@ -616,16 +719,8 @@ export default function AdminContent() {
                     <button
                       type="button"
                       className="cc-btn cc-btn--outline"
-                      onClick={() => openEditMcqModal(q)}
-                      style={{ padding: '6px 12px', fontSize: 12 }}
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      className="cc-btn cc-btn--outline"
-                      disabled={togglingKey === `mcq-${q.questionId}`}
-                      onClick={() => handleToggleQuestion('mcq', q.questionId)}
+                      disabled={togglingKey === `coding-${q.codingId}`}
+                      onClick={() => handleToggleQuestion('coding', q.codingId)}
                       style={{ padding: '6px 12px', fontSize: 12 }}
                     >
                       {q.active ? 'Disable' : 'Enable'}
@@ -634,59 +729,9 @@ export default function AdminContent() {
                 </div>
               ))}
             </div>
-          )
-        ) : filteredCoding.length === 0 ? (
-          <p style={{ fontSize: 14, color: 'var(--cc-muted)' }}>
-            No matching coding problems found.
-          </p>
-        ) : (
-          <div style={{ display: 'grid', gap: 10 }}>
-            {filteredCoding.map((q) => (
-              <div
-                key={q.codingId}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  padding: '12px 16px',
-                  borderRadius: 8,
-                  border: '1px solid var(--cc-border)',
-                  gap: 12,
-                  flexWrap: 'wrap',
-                }}
-              >
-                <div style={{ flex: 1, minWidth: 240 }}>
-                  <div style={{ fontSize: 14, fontWeight: 600 }}>{q.title}</div>
-                  <div
-                    style={{
-                      fontSize: 12,
-                      color: 'var(--cc-muted)',
-                      marginTop: 4,
-                    }}
-                  >
-                    {q.technologyName} · {q.topicName} · {q.difficulty} ·{' '}
-                    {q.points} pts
-                  </div>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <StatusBadge tone={q.active ? 'green' : 'grey'}>
-                    {q.active ? 'Active' : 'Inactive'}
-                  </StatusBadge>
-                  <button
-                    type="button"
-                    className="cc-btn cc-btn--outline"
-                    disabled={togglingKey === `coding-${q.codingId}`}
-                    onClick={() => handleToggleQuestion('coding', q.codingId)}
-                    style={{ padding: '6px 12px', fontSize: 12 }}
-                  >
-                    {q.active ? 'Disable' : 'Enable'}
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+          )}
+        </section>
+      )}
 
       {mcqModalOpen && mcqForm && (
         <div
