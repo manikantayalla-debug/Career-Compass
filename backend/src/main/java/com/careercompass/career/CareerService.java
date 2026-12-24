@@ -5,6 +5,7 @@ import com.careercompass.career.dto.CareerSelectionRequest;
 import com.careercompass.career.dto.StudentSelectionResponse;
 import com.careercompass.career.dto.TechnologyDto;
 import com.careercompass.common.exception.ResourceNotFoundException;
+import com.careercompass.config.CacheConfig;
 import com.careercompass.user.User;
 import com.careercompass.user.UserRepository;
 import java.util.LinkedHashMap;
@@ -13,6 +14,9 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +30,7 @@ public class CareerService {
     private final UserTargetTechnologyRepository userTargetTechnologyRepository;
     private final UserRepository userRepository;
 
+    @Cacheable(cacheNames = CacheConfig.CAREERS_CACHE, key = "'all'")
     @Transactional(readOnly = true)
     public List<CareerOptionDto> getAllCareers() {
         List<Career> careers = careerRepository.findAllByOrderByCareerIdAsc();
@@ -41,6 +46,7 @@ public class CareerService {
                 .toList();
     }
 
+    @Cacheable(cacheNames = CacheConfig.USER_SELECTION_CACHE, key = "#userId")
     @Transactional(readOnly = true)
     public StudentSelectionResponse getStudentSelection(UUID userId) {
         return userCareerProfileRepository
@@ -61,6 +67,12 @@ public class CareerService {
                 .orElseGet(StudentSelectionResponse::incomplete);
     }
 
+    @Caching(
+            evict = {
+                @CacheEvict(cacheNames = CacheConfig.USER_SELECTION_CACHE, key = "#userId"),
+                @CacheEvict(cacheNames = CacheConfig.DASHBOARD_CACHE, key = "#userId"),
+                @CacheEvict(cacheNames = CacheConfig.SKILL_GAP_SUMMARY_CACHE, key = "#userId")
+            })
     @Transactional
     public StudentSelectionResponse saveStudentSelection(UUID userId, CareerSelectionRequest request) {
         User user = userRepository.findById(userId).orElseThrow(() -> new ResourceNotFoundException("User not found"));
