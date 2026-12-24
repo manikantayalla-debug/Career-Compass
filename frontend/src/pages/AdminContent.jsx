@@ -242,11 +242,10 @@ export default function AdminContent() {
           >
             <input
               type="search"
-              className="cc-input"
+              className="cc-search-input"
               placeholder="Filter by tech, topic, or title..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              style={{ width: 240, padding: '8px 12px', fontSize: 13 }}
             />
             <button
               type="button"
