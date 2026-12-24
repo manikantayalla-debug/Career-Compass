@@ -1,11 +1,19 @@
 package com.careercompass.admin;
 
+import com.careercompass.admin.dto.AdminCodingItemDto;
+import com.careercompass.admin.dto.AdminContentResponse;
 import com.careercompass.admin.dto.AdminDashboardResponse;
+import com.careercompass.admin.dto.AdminMcqItemDto;
 import com.careercompass.admin.dto.RecentActivityItemDto;
 import com.careercompass.assessment.Assessment;
 import com.careercompass.assessment.AssessmentRepository;
 import com.careercompass.assessment.AssessmentStatus;
+import com.careercompass.assessment.McqQuestion;
+import com.careercompass.assessment.McqQuestionRepository;
 import com.careercompass.career.CareerRepository;
+import com.careercompass.coding.CodingQuestion;
+import com.careercompass.coding.CodingQuestionRepository;
+import com.careercompass.common.exception.ResourceNotFoundException;
 import com.careercompass.skillgap.ReadinessResult;
 import com.careercompass.skillgap.ReadinessResultRepository;
 import com.careercompass.skillgap.ReadinessStatus;
@@ -32,6 +40,8 @@ public class AdminService {
     private final CareerRepository careerRepository;
     private final AssessmentRepository assessmentRepository;
     private final ReadinessResultRepository readinessResultRepository;
+    private final McqQuestionRepository mcqQuestionRepository;
+    private final CodingQuestionRepository codingQuestionRepository;
 
     @Transactional(readOnly = true)
     public AdminDashboardResponse getDashboardSummary() {
@@ -49,6 +59,63 @@ public class AdminService {
                         .toList();
 
         return new AdminDashboardResponse(activeStudents, careerTracks, avgReadiness, assessmentsTaken, recentActivity);
+    }
+
+    @Transactional(readOnly = true)
+    public AdminContentResponse getContentSummary() {
+        List<AdminMcqItemDto> mcqs = mcqQuestionRepository.findAllWithHierarchy().stream()
+                .map(this::toMcqDto)
+                .toList();
+        List<AdminCodingItemDto> codings = codingQuestionRepository.findAllWithHierarchy().stream()
+                .map(this::toCodingDto)
+                .toList();
+
+        long activeMcq = mcqs.stream().filter(AdminMcqItemDto::active).count();
+        long activeCoding = codings.stream().filter(AdminCodingItemDto::active).count();
+
+        return new AdminContentResponse(mcqs.size(), activeMcq, codings.size(), activeCoding, mcqs, codings);
+    }
+
+    @Transactional
+    public AdminMcqItemDto toggleMcqQuestion(Long questionId) {
+        McqQuestion question = mcqQuestionRepository
+                .findById(questionId)
+                .orElseThrow(() -> new ResourceNotFoundException("MCQ question not found"));
+        question.setActive(!question.isActive());
+        McqQuestion saved = mcqQuestionRepository.save(question);
+        return toMcqDto(saved);
+    }
+
+    @Transactional
+    public AdminCodingItemDto toggleCodingQuestion(Long codingId) {
+        CodingQuestion question = codingQuestionRepository
+                .findById(codingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Coding question not found"));
+        question.setActive(!question.isActive());
+        CodingQuestion saved = codingQuestionRepository.save(question);
+        return toCodingDto(saved);
+    }
+
+    private AdminMcqItemDto toMcqDto(McqQuestion q) {
+        return new AdminMcqItemDto(
+                q.getQuestionId(),
+                q.getTopic().getSkill().getTechnology().getTechnologyName(),
+                q.getTopic().getTopicName(),
+                q.getDifficulty().name(),
+                q.getQuestionText(),
+                q.getPoints(),
+                q.isActive());
+    }
+
+    private AdminCodingItemDto toCodingDto(CodingQuestion q) {
+        return new AdminCodingItemDto(
+                q.getCodingId(),
+                q.getTopic().getSkill().getTechnology().getTechnologyName(),
+                q.getTopic().getTopicName(),
+                q.getTitle(),
+                q.getDifficulty().name(),
+                q.getPoints(),
+                q.isActive());
     }
 
     private RecentActivityItemDto toRecentActivityItem(Assessment assessment) {
