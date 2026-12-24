@@ -202,8 +202,9 @@ public class RoadmapService {
 
         Roadmap roadmap = task.getRoadmapTopic().getRoadmap();
         String cacheKey = "practiceMcqs_" + taskId;
-        Map<String, Object> rawPayload =
-                roadmap.getRawAiPayload() != null ? new LinkedHashMap<>(roadmap.getRawAiPayload()) : new LinkedHashMap<>();
+        Map<String, Object> rawPayload = roadmap.getRawAiPayload() != null
+                ? new LinkedHashMap<>(roadmap.getRawAiPayload())
+                : new LinkedHashMap<>();
         Object persistedIdsObj = rawPayload.get(cacheKey);
         if (persistedIdsObj instanceof List<?> rawList && !rawList.isEmpty()) {
             List<Long> ids = rawList.stream()
@@ -213,8 +214,7 @@ public class RoadmapService {
             if (!ids.isEmpty()) {
                 List<McqQuestion> persisted = mcqQuestionRepository.findAllById(ids);
                 if (!persisted.isEmpty()) {
-                    return new PracticeMcqResponse(
-                            taskId, topic.getTopicName(), target, toMcqDtos(persisted));
+                    return new PracticeMcqResponse(taskId, topic.getTopicName(), target, toMcqDtos(persisted));
                 }
             }
         }
@@ -241,8 +241,7 @@ public class RoadmapService {
             rawPayload.put(cacheKey, savedIds);
             roadmap.setRawAiPayload(rawPayload);
             roadmapRepository.save(roadmap);
-            return new PracticeMcqResponse(
-                    taskId, topic.getTopicName(), target, toMcqDtos(savedQuestions));
+            return new PracticeMcqResponse(taskId, topic.getTopicName(), target, toMcqDtos(savedQuestions));
         }
         List<McqQuestion> pool = new ArrayList<>(mcqQuestionRepository.findActiveByTopicId(topic.getTopicId()));
         if (pool.size() < limit) {
@@ -302,14 +301,12 @@ public class RoadmapService {
 
     @CacheEvict(cacheNames = CacheConfig.DASHBOARD_CACHE, key = "#userId")
     @Transactional
-    public PracticeMcqSubmitResponse submitPracticeMcqs(
-            UUID userId, Long taskId, PracticeMcqSubmitRequest request) {
+    public PracticeMcqSubmitResponse submitPracticeMcqs(UUID userId, Long taskId, PracticeMcqSubmitRequest request) {
         RoadmapTask task = roadmapTaskRepository
                 .findByIdAndUserId(taskId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Roadmap task not found"));
 
-        Map<Long, String> answers =
-                request != null && request.answers() != null ? request.answers() : Map.of();
+        Map<Long, String> answers = request != null && request.answers() != null ? request.answers() : Map.of();
         if (answers.isEmpty()) {
             throw new IllegalArgumentException("Please answer at least one question before submitting");
         }
@@ -399,13 +396,13 @@ public class RoadmapService {
 
             List<TestCase> verified =
                     codingService.verifyTestCasesWithPython(aiCoding.referenceSolutionPython(), candidateCases);
-            long verifiedSamples = verified.stream().filter(tc -> !tc.isHidden()).count();
+            long verifiedSamples =
+                    verified.stream().filter(tc -> !tc.isHidden()).count();
             long verifiedHidden = verified.stream().filter(TestCase::isHidden).count();
 
             if (verifiedSamples >= 2 && verifiedHidden >= 2) {
-                Difficulty diff = "MEDIUM".equalsIgnoreCase(aiCoding.difficulty())
-                        ? Difficulty.MEDIUM
-                        : Difficulty.EASY;
+                Difficulty diff =
+                        "MEDIUM".equalsIgnoreCase(aiCoding.difficulty()) ? Difficulty.MEDIUM : Difficulty.EASY;
                 CodingQuestion saved = codingService.saveVerifiedPracticeProblem(
                         topic,
                         aiCoding.title(),
@@ -450,15 +447,15 @@ public class RoadmapService {
         }
 
         Roadmap roadmap = rollUpTopicAndRoadmapStatus(userId, task.getRoadmapTopic());
-        return new PracticeCodeResponse(
-                exec, completedNow, buildResponse(roadmap, getCareerName(userId)));
+        return new PracticeCodeResponse(exec, completedNow, buildResponse(roadmap, getCareerName(userId)));
     }
 
     private Long resolveCodingIdForTask(RoadmapTask task) {
         if (task.getCodingQuestion() != null) {
             return task.getCodingQuestion().getCodingId();
         }
-        Long techId = task.getRoadmapTopic().getTopic().getSkill().getTechnology().getTechnologyId();
+        Long techId =
+                task.getRoadmapTopic().getTopic().getSkill().getTechnology().getTechnologyId();
         List<CodingQuestion> pool = codingQuestionRepository.findActiveByTechnologyIds(List.of(techId));
         if (pool.isEmpty()) {
             pool = codingQuestionRepository.findAllActive();

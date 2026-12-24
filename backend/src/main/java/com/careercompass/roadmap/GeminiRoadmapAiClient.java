@@ -112,7 +112,8 @@ public class GeminiRoadmapAiClient implements RoadmapAiClient {
         }
         try {
             log.info("Calling Gemini API ({}) for practice MCQs (topic={})", model, topicName);
-            String prompt = """
+            String prompt =
+                    """
                     Generate %d fresh, practical multiple-choice practice questions for a software engineering student.
                     Technology: %s
                     Topic: %s
@@ -124,7 +125,7 @@ public class GeminiRoadmapAiClient implements RoadmapAiClient {
                     - Set correctOptionId to one of "A", "B", "C", "D".
                     - Include a concise 1-2 sentence explanation for the correct answer.
                     """
-                    .formatted(count, technologyName, topicName, taskFocus != null ? taskFocus : topicName);
+                            .formatted(count, technologyName, topicName, taskFocus != null ? taskFocus : topicName);
 
             Map<String, Object> requestBody = Map.of(
                     "contents",
@@ -229,7 +230,8 @@ public class GeminiRoadmapAiClient implements RoadmapAiClient {
         }
         try {
             log.info("Calling Gemini API ({}) for practice coding (topic={})", model, topicName);
-            String prompt = """
+            String prompt =
+                    """
                     Create 1 practical, self-contained STDIN/STDOUT coding practice problem for a software engineering student.
                     Technology: %s
                     Topic: %s
@@ -243,7 +245,7 @@ public class GeminiRoadmapAiClient implements RoadmapAiClient {
                     5. Provide exactly 3 sampleTestCases and 3 hiddenTestCases (edge cases like empty/min/max/duplicates).
                     6. Every expectedOutput MUST match what referenceSolutionPython prints to stdout for that inputData.
                     """
-                    .formatted(technologyName, topicName, taskFocus != null ? taskFocus : topicName);
+                            .formatted(technologyName, topicName, taskFocus != null ? taskFocus : topicName);
 
             Map<String, Object> requestBody = Map.of(
                     "contents",

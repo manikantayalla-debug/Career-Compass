@@ -26,39 +26,151 @@ public class LearningResourceSeeder implements ApplicationRunner {
     @PersistenceContext
     private EntityManager entityManager;
 
-    private record ResourceSeed(
-            String keyword, String title, String url, ResourceType type) {}
+    private record ResourceSeed(String keyword, String title, String url, ResourceType type) {}
 
     private static final List<ResourceSeed> SEEDS = List.of(
-            new ResourceSeed("rest", "RESTful API Design & HTTP Semantics (MDN)", "https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods", ResourceType.DOCUMENTATION),
-            new ResourceSeed("idempoten", "HTTP Methods & Idempotency (MDN)", "https://developer.mozilla.org/en-US/docs/Glossary/Idempotent", ResourceType.DOCUMENTATION),
-            new ResourceSeed("http", "HTTP Status Codes & Methods Reference (MDN)", "https://developer.mozilla.org/en-US/docs/Web/HTTP/Status", ResourceType.DOCUMENTATION),
-            new ResourceSeed("spring", "Spring Boot Official Guides", "https://spring.io/guides", ResourceType.DOCUMENTATION),
-            new ResourceSeed("jpa", "Spring Data JPA Reference Documentation", "https://docs.spring.io/spring-data/jpa/reference/", ResourceType.DOCUMENTATION),
-            new ResourceSeed("security", "Spring Security Architecture & JWT Guide", "https://spring.io/guides/topicals/spring-security-architecture", ResourceType.DOCUMENTATION),
-            new ResourceSeed("java", "Oracle Java Tutorials & Language Guide", "https://dev.java/learn/", ResourceType.DOCUMENTATION),
-            new ResourceSeed("sql", "PostgreSQL Tutorial & SQL Queries", "https://www.postgresql.org/docs/current/tutorial.html", ResourceType.DOCUMENTATION),
-            new ResourceSeed("database", "PostgreSQL Documentation", "https://www.postgresql.org/docs/current/index.html", ResourceType.DOCUMENTATION),
-            new ResourceSeed("javascript", "MDN JavaScript Guide & Async Patterns", "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide", ResourceType.DOCUMENTATION),
-            new ResourceSeed("async", "MDN Asynchronous JavaScript Guide", "https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Async_JS", ResourceType.DOCUMENTATION),
-            new ResourceSeed("react", "React Official Learn Documentation", "https://react.dev/learn", ResourceType.DOCUMENTATION),
-            new ResourceSeed("node", "Node.js Official Learn Guides", "https://nodejs.org/en/learn/getting-started/introduction-to-nodejs", ResourceType.DOCUMENTATION),
-            new ResourceSeed("html", "MDN HTML & CSS Learning Path", "https://developer.mozilla.org/en-US/docs/Learn_web_development", ResourceType.DOCUMENTATION),
-            new ResourceSeed("css", "MDN CSS Layout & Flexbox Guide", "https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_flexible_box_layout", ResourceType.DOCUMENTATION),
-            new ResourceSeed("python", "Official Python 3 Tutorial", "https://docs.python.org/3/tutorial/", ResourceType.DOCUMENTATION),
-            new ResourceSeed("git", "Pro Git Book (Official Git Documentation)", "https://git-scm.com/book/en/v2", ResourceType.DOCUMENTATION),
-            new ResourceSeed("docker", "Docker Official Getting Started Guide", "https://docs.docker.com/get-started/", ResourceType.DOCUMENTATION),
-            new ResourceSeed("linux", "Linux Command Line Basics (Ubuntu)", "https://ubuntu.com/tutorials/command-line-for-beginners", ResourceType.ARTICLE),
-            new ResourceSeed("aws", "AWS Cloud Practitioner Essentials", "https://aws.amazon.com/getting-started/", ResourceType.DOCUMENTATION),
-            new ResourceSeed("network", "Computer Networking Basics (MDN)", "https://developer.mozilla.org/en-US/docs/Learn_web_development/Howto/Web_mechanics/How_does_the_Internet_work", ResourceType.ARTICLE),
-            new ResourceSeed("array", "NeetCode Arrays & Hashing Practice Guide", "https://neetcode.io/roadmap", ResourceType.PRACTICE),
-            new ResourceSeed("data structure", "NeetCode Data Structures & Algorithms Roadmap", "https://neetcode.io/roadmap", ResourceType.PRACTICE),
-            new ResourceSeed("algorithm", "NeetCode Algorithms Practice Roadmap", "https://neetcode.io/roadmap", ResourceType.PRACTICE),
-            new ResourceSeed("machine learning", "Google Machine Learning Crash Course", "https://developers.google.com/machine-learning/crash-course", ResourceType.ARTICLE),
-            new ResourceSeed("statistic", "Khan Academy Statistics & Probability", "https://www.khanacademy.org/math/statistics-probability", ResourceType.ARTICLE),
-            new ResourceSeed("numpy", "NumPy Quickstart Official Guide", "https://numpy.org/doc/stable/user/quickstart.html", ResourceType.DOCUMENTATION),
-            new ResourceSeed("pandas", "Pandas 10 Minutes Official Guide", "https://pandas.pydata.org/docs/user_guide/10min.html", ResourceType.DOCUMENTATION),
-            new ResourceSeed("flutter", "Flutter Official Documentation", "https://docs.flutter.dev/", ResourceType.DOCUMENTATION));
+            new ResourceSeed(
+                    "rest",
+                    "RESTful API Design & HTTP Semantics (MDN)",
+                    "https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods",
+                    ResourceType.DOCUMENTATION),
+            new ResourceSeed(
+                    "idempoten",
+                    "HTTP Methods & Idempotency (MDN)",
+                    "https://developer.mozilla.org/en-US/docs/Glossary/Idempotent",
+                    ResourceType.DOCUMENTATION),
+            new ResourceSeed(
+                    "http",
+                    "HTTP Status Codes & Methods Reference (MDN)",
+                    "https://developer.mozilla.org/en-US/docs/Web/HTTP/Status",
+                    ResourceType.DOCUMENTATION),
+            new ResourceSeed(
+                    "spring", "Spring Boot Official Guides", "https://spring.io/guides", ResourceType.DOCUMENTATION),
+            new ResourceSeed(
+                    "jpa",
+                    "Spring Data JPA Reference Documentation",
+                    "https://docs.spring.io/spring-data/jpa/reference/",
+                    ResourceType.DOCUMENTATION),
+            new ResourceSeed(
+                    "security",
+                    "Spring Security Architecture & JWT Guide",
+                    "https://spring.io/guides/topicals/spring-security-architecture",
+                    ResourceType.DOCUMENTATION),
+            new ResourceSeed(
+                    "java",
+                    "Oracle Java Tutorials & Language Guide",
+                    "https://dev.java/learn/",
+                    ResourceType.DOCUMENTATION),
+            new ResourceSeed(
+                    "sql",
+                    "PostgreSQL Tutorial & SQL Queries",
+                    "https://www.postgresql.org/docs/current/tutorial.html",
+                    ResourceType.DOCUMENTATION),
+            new ResourceSeed(
+                    "database",
+                    "PostgreSQL Documentation",
+                    "https://www.postgresql.org/docs/current/index.html",
+                    ResourceType.DOCUMENTATION),
+            new ResourceSeed(
+                    "javascript",
+                    "MDN JavaScript Guide & Async Patterns",
+                    "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide",
+                    ResourceType.DOCUMENTATION),
+            new ResourceSeed(
+                    "async",
+                    "MDN Asynchronous JavaScript Guide",
+                    "https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Async_JS",
+                    ResourceType.DOCUMENTATION),
+            new ResourceSeed(
+                    "react",
+                    "React Official Learn Documentation",
+                    "https://react.dev/learn",
+                    ResourceType.DOCUMENTATION),
+            new ResourceSeed(
+                    "node",
+                    "Node.js Official Learn Guides",
+                    "https://nodejs.org/en/learn/getting-started/introduction-to-nodejs",
+                    ResourceType.DOCUMENTATION),
+            new ResourceSeed(
+                    "html",
+                    "MDN HTML & CSS Learning Path",
+                    "https://developer.mozilla.org/en-US/docs/Learn_web_development",
+                    ResourceType.DOCUMENTATION),
+            new ResourceSeed(
+                    "css",
+                    "MDN CSS Layout & Flexbox Guide",
+                    "https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_flexible_box_layout",
+                    ResourceType.DOCUMENTATION),
+            new ResourceSeed(
+                    "python",
+                    "Official Python 3 Tutorial",
+                    "https://docs.python.org/3/tutorial/",
+                    ResourceType.DOCUMENTATION),
+            new ResourceSeed(
+                    "git",
+                    "Pro Git Book (Official Git Documentation)",
+                    "https://git-scm.com/book/en/v2",
+                    ResourceType.DOCUMENTATION),
+            new ResourceSeed(
+                    "docker",
+                    "Docker Official Getting Started Guide",
+                    "https://docs.docker.com/get-started/",
+                    ResourceType.DOCUMENTATION),
+            new ResourceSeed(
+                    "linux",
+                    "Linux Command Line Basics (Ubuntu)",
+                    "https://ubuntu.com/tutorials/command-line-for-beginners",
+                    ResourceType.ARTICLE),
+            new ResourceSeed(
+                    "aws",
+                    "AWS Cloud Practitioner Essentials",
+                    "https://aws.amazon.com/getting-started/",
+                    ResourceType.DOCUMENTATION),
+            new ResourceSeed(
+                    "network",
+                    "Computer Networking Basics (MDN)",
+                    "https://developer.mozilla.org/en-US/docs/Learn_web_development/Howto/Web_mechanics/How_does_the_Internet_work",
+                    ResourceType.ARTICLE),
+            new ResourceSeed(
+                    "array",
+                    "NeetCode Arrays & Hashing Practice Guide",
+                    "https://neetcode.io/roadmap",
+                    ResourceType.PRACTICE),
+            new ResourceSeed(
+                    "data structure",
+                    "NeetCode Data Structures & Algorithms Roadmap",
+                    "https://neetcode.io/roadmap",
+                    ResourceType.PRACTICE),
+            new ResourceSeed(
+                    "algorithm",
+                    "NeetCode Algorithms Practice Roadmap",
+                    "https://neetcode.io/roadmap",
+                    ResourceType.PRACTICE),
+            new ResourceSeed(
+                    "machine learning",
+                    "Google Machine Learning Crash Course",
+                    "https://developers.google.com/machine-learning/crash-course",
+                    ResourceType.ARTICLE),
+            new ResourceSeed(
+                    "statistic",
+                    "Khan Academy Statistics & Probability",
+                    "https://www.khanacademy.org/math/statistics-probability",
+                    ResourceType.ARTICLE),
+            new ResourceSeed(
+                    "numpy",
+                    "NumPy Quickstart Official Guide",
+                    "https://numpy.org/doc/stable/user/quickstart.html",
+                    ResourceType.DOCUMENTATION),
+            new ResourceSeed(
+                    "pandas",
+                    "Pandas 10 Minutes Official Guide",
+                    "https://pandas.pydata.org/docs/user_guide/10min.html",
+                    ResourceType.DOCUMENTATION),
+            new ResourceSeed(
+                    "flutter",
+                    "Flutter Official Documentation",
+                    "https://docs.flutter.dev/",
+                    ResourceType.DOCUMENTATION));
 
     @Override
     @Transactional

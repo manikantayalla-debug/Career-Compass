@@ -219,9 +219,8 @@ public class CodingService {
 
     public CodingExecutionResponse executeAdHocCases(
             Long codingId, String language, String code, List<TestCase> allCases, boolean sampleOnly) {
-        List<TestCase> targetCases = sampleOnly
-                ? allCases.stream().filter(tc -> !tc.isHidden()).toList()
-                : allCases;
+        List<TestCase> targetCases =
+                sampleOnly ? allCases.stream().filter(tc -> !tc.isHidden()).toList() : allCases;
         if (targetCases.isEmpty()) {
             throw new IllegalArgumentException("No test cases configured for this coding problem");
         }
@@ -253,10 +252,10 @@ public class CodingService {
 
     private CodingProblemDto toProblemDto(CodingQuestion q, int order) {
         List<SampleTestCaseDto> samples =
-                testCaseRepository.findByCodingQuestion_CodingIdAndHiddenFalseOrderByTestCaseIdAsc(q.getCodingId())
+                testCaseRepository
+                        .findByCodingQuestion_CodingIdAndHiddenFalseOrderByTestCaseIdAsc(q.getCodingId())
                         .stream()
-                        .map(tc -> new SampleTestCaseDto(
-                                tc.getTestCaseId(), tc.getInputData(), tc.getExpectedOutput()))
+                        .map(tc -> new SampleTestCaseDto(tc.getTestCaseId(), tc.getInputData(), tc.getExpectedOutput()))
                         .toList();
 
         Map<String, String> visibleStarterCode = new LinkedHashMap<>();

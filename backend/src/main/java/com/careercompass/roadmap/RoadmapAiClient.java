@@ -14,16 +14,12 @@ public interface RoadmapAiClient {
     List<GeneratedPracticeMcq> generatePracticeMcqs(
             String topicName, String technologyName, String taskFocus, int count);
 
-    Optional<GeneratedPracticeCoding> generatePracticeCoding(
-            String topicName, String technologyName, String taskFocus);
+    Optional<GeneratedPracticeCoding> generatePracticeCoding(String topicName, String technologyName, String taskFocus);
 
     record AiGenerationResult(String modelUsed, RoadmapAiPlan plan, Map<String, Object> rawPayload) {}
 
     record GeneratedPracticeMcq(
-            String questionText,
-            List<McqOption> options,
-            String correctOptionId,
-            String explanation) {}
+            String questionText, List<McqOption> options, String correctOptionId, String explanation) {}
 
     record GeneratedPracticeCoding(
             String title,
