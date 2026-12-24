@@ -16,4 +16,13 @@ public interface TopicRepository extends JpaRepository<Topic, Long> {
             order by tech.technologyId asc, s.skillId asc, tp.topicId asc
             """)
     List<Topic> findByTechnologyIds(@Param("technologyIds") List<Long> technologyIds);
+
+    @Query(
+            """
+            select t from Topic t
+            join fetch t.skill s
+            join fetch s.technology tech
+            order by tech.technologyName asc, s.skillName asc, t.topicName asc
+            """)
+    List<Topic> findAllWithHierarchy();
 }

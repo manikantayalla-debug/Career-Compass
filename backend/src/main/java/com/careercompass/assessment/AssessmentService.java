@@ -56,6 +56,7 @@ public class AssessmentService {
     private final UserTargetTechnologyRepository userTargetTechnologyRepository;
     private final UserRepository userRepository;
     private final SkillGapService skillGapService;
+    private final AssessmentSettingsService assessmentSettingsService;
 
     @Caching(
             evict = {
@@ -118,15 +119,18 @@ public class AssessmentService {
         }
 
         Instant now = Instant.now();
+        int durationMinutes = assessmentSettingsService != null && assessmentSettingsService.getMcqDurationMinutes() > 0
+                ? assessmentSettingsService.getMcqDurationMinutes()
+                : DEFAULT_DURATION_MINUTES;
         Assessment assessment = assessmentRepository.save(Assessment.builder()
                 .user(user)
                 .career(profile.getCareer())
                 .assessmentType(AssessmentType.BASELINE)
                 .status(AssessmentStatus.IN_PROGRESS)
                 .strikeCount(0)
-                .durationMinutes(DEFAULT_DURATION_MINUTES)
+                .durationMinutes(durationMinutes)
                 .startedAt(now)
-                .expiresAt(now.plusSeconds(DEFAULT_DURATION_MINUTES * 60L))
+                .expiresAt(now.plusSeconds(durationMinutes * 60L))
                 .build());
 
         List<AssessmentQuestion> assigned = new ArrayList<>(selected.size());
@@ -268,6 +272,16 @@ public class AssessmentService {
             throw new IllegalArgumentException("Assessment has not been submitted yet");
         }
         return buildResultResponse(assessment);
+    }
+
+    public com.careercompass.admin.dto.AssessmentTimeLimitsDto getTimeLimits() {
+        int mcq = assessmentSettingsService != null && assessmentSettingsService.getMcqDurationMinutes() > 0
+                ? assessmentSettingsService.getMcqDurationMinutes()
+                : DEFAULT_DURATION_MINUTES;
+        int coding = assessmentSettingsService != null && assessmentSettingsService.getCodingDurationMinutes() > 0
+                ? assessmentSettingsService.getCodingDurationMinutes()
+                : AssessmentSettingsService.DEFAULT_CODING_DURATION_MINUTES;
+        return new com.careercompass.admin.dto.AssessmentTimeLimitsDto(mcq, coding);
     }
 
     @Transactional(readOnly = true)

@@ -6,16 +6,23 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.when;
 
+import com.careercompass.admin.dto.AdminCodingItemDto;
 import com.careercompass.admin.dto.AdminContentResponse;
 import com.careercompass.admin.dto.AdminDashboardResponse;
 import com.careercompass.admin.dto.AdminMcqItemDto;
 import com.careercompass.admin.dto.AdminReportsResponse;
+import com.careercompass.admin.dto.AdminTestCaseDto;
+import com.careercompass.admin.dto.AssessmentTimeLimitsDto;
+import com.careercompass.admin.dto.SaveCodingQuestionRequest;
+import com.careercompass.admin.dto.SaveMcqQuestionRequest;
 import com.careercompass.assessment.Assessment;
 import com.careercompass.assessment.AssessmentRepository;
+import com.careercompass.assessment.AssessmentSettingsService;
 import com.careercompass.assessment.AssessmentStatus;
 import com.careercompass.assessment.AssessmentViolation;
 import com.careercompass.assessment.AssessmentViolationRepository;
 import com.careercompass.assessment.Difficulty;
+import com.careercompass.assessment.McqOption;
 import com.careercompass.assessment.McqQuestion;
 import com.careercompass.assessment.McqQuestionRepository;
 import com.careercompass.assessment.ViolationType;
@@ -24,8 +31,10 @@ import com.careercompass.career.CareerRepository;
 import com.careercompass.career.Skill;
 import com.careercompass.career.Technology;
 import com.careercompass.career.Topic;
+import com.careercompass.career.TopicRepository;
 import com.careercompass.coding.CodingQuestion;
 import com.careercompass.coding.CodingQuestionRepository;
+import com.careercompass.coding.TestCaseRepository;
 import com.careercompass.skillgap.ReadinessResult;
 import com.careercompass.skillgap.ReadinessResultRepository;
 import com.careercompass.skillgap.ReadinessStatus;
@@ -65,7 +74,16 @@ class AdminServiceTest {
     private CodingQuestionRepository codingQuestionRepository;
 
     @Mock
+    private TestCaseRepository testCaseRepository;
+
+    @Mock
     private AssessmentViolationRepository assessmentViolationRepository;
+
+    @Mock
+    private TopicRepository topicRepository;
+
+    @Mock
+    private AssessmentSettingsService assessmentSettingsService;
 
     @InjectMocks
     private AdminService adminService;
@@ -130,6 +148,7 @@ class AdminServiceTest {
                 .active(false)
                 .build();
 
+        when(topicRepository.findAllWithHierarchy()).thenReturn(List.of(topic));
         when(mcqQuestionRepository.findAllWithHierarchy()).thenReturn(List.of(mcq));
         when(codingQuestionRepository.findAllWithHierarchy()).thenReturn(List.of(coding));
 
@@ -205,6 +224,88 @@ class AdminServiceTest {
         assertEquals(75, response.studentReports().get(0).readiness());
         assertEquals(1, response.violations().size());
         assertEquals("FULLSCREEN_EXIT", response.violations().get(0).violationType());
+    }
+
+    @Test
+    void createAndUpdateMcqQuestion_savesAndReturnsDto() {
+        Topic topic = buildTopic("Java", "Collections");
+        topic.setTopicId(2L);
+        List<McqOption> options = List.of(
+                new McqOption("A", "List"),
+                new McqOption("B", "Set"),
+                new McqOption("C", "Map"),
+                new McqOption("D", "Queue"));
+        SaveMcqQuestionRequest request = new SaveMcqQuestionRequest(
+                2L, Difficulty.EASY, "Which guarantees uniqueness?", options, "B", "Set forbids duplicates", 1);
+
+        when(topicRepository.findById(2L)).thenReturn(Optional.of(topic));
+        when(mcqQuestionRepository.save(any(McqQuestion.class))).thenAnswer(inv -> {
+            McqQuestion q = inv.getArgument(0);
+            if (q.getQuestionId() == null) {
+                q.setQuestionId(99L);
+            }
+            return q;
+        });
+
+        AdminMcqItemDto created = adminService.createMcqQuestion(request);
+        assertEquals(99L, created.questionId());
+        assertEquals("B", created.correctOptionId());
+
+        McqQuestion existing =
+                McqQuestion.builder().questionId(99L).topic(topic).build();
+        when(mcqQuestionRepository.findById(99L)).thenReturn(Optional.of(existing));
+
+        SaveMcqQuestionRequest updateReq = new SaveMcqQuestionRequest(
+                2L, Difficulty.MEDIUM, "Updated question?", options, "A", "Updated explanation", 2);
+        AdminMcqItemDto updated = adminService.updateMcqQuestion(99L, updateReq);
+        assertEquals("Updated question?", updated.questionText());
+        assertEquals("MEDIUM", updated.difficulty());
+        assertEquals(2, updated.points());
+    }
+
+    @Test
+    void getAndUpdateTimeLimits_delegatesToSettingsService() {
+        when(assessmentSettingsService.getMcqDurationMinutes()).thenReturn(25);
+        when(assessmentSettingsService.getCodingDurationMinutes()).thenReturn(45);
+
+        AssessmentTimeLimitsDto result = adminService.updateTimeLimits(new AssessmentTimeLimitsDto(25, 45));
+
+        assertEquals(25, result.mcqDurationMinutes());
+        assertEquals(45, result.codingDurationMinutes());
+    }
+
+    @Test
+    void createCodingQuestion_savesProblemAndTestCases() {
+        Topic topic = buildTopic("Java", "Arrays");
+        topic.setTopicId(3L);
+        SaveCodingQuestionRequest request = new SaveCodingQuestionRequest(
+                3L,
+                "Sum Array",
+                Difficulty.EASY,
+                "Return the sum of elements.",
+                "n followed by array",
+                "integer sum",
+                "1 <= n <= 1000",
+                java.util.Map.of("python", "def solve(nums):\n    pass"),
+                10,
+                List.of(new AdminTestCaseDto(null, "1 2 3", "6", false)));
+
+        when(topicRepository.findById(3L)).thenReturn(Optional.of(topic));
+        when(codingQuestionRepository.save(any(CodingQuestion.class))).thenAnswer(inv -> {
+            CodingQuestion cq = inv.getArgument(0);
+            cq.setCodingId(25L);
+            return cq;
+        });
+        when(testCaseRepository.findByCodingQuestion_CodingIdOrderByTestCaseIdAsc(25L))
+                .thenReturn(List.of());
+        when(testCaseRepository.saveAll(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        AdminCodingItemDto created = adminService.createCodingQuestion(request);
+
+        assertEquals(25L, created.codingId());
+        assertEquals("Sum Array", created.title());
+        assertEquals(1, created.testCases().size());
+        assertFalse(created.testCases().get(0).hidden());
     }
 
     private Topic buildTopic(String techName, String topicName) {

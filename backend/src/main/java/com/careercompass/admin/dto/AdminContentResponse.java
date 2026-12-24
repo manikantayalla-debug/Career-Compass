@@ -7,5 +7,6 @@ public record AdminContentResponse(
         long activeMcqCount,
         long totalCodingCount,
         long activeCodingCount,
+        List<AdminTopicDto> topics,
         List<AdminMcqItemDto> mcqQuestions,
         List<AdminCodingItemDto> codingQuestions) {}

@@ -99,6 +99,7 @@ export default function CodingAssessment() {
         return
       }
       setSession(data)
+      setTimeLeftMs((data.durationMinutes || 30) * 60 * 1000)
     } catch {
       setError('Unable to reach server. Please try again.')
     } finally {
@@ -207,7 +208,8 @@ export default function CodingAssessment() {
 
   useEffect(() => {
     if (!session || !proctor.proctorReady || finished) return
-    const targetTime = Date.now() + CODING_DURATION_MS
+    const durationMs = (session.durationMinutes || 30) * 60 * 1000
+    const targetTime = Date.now() + durationMs
     const timerId = window.setInterval(() => {
       const remaining = Math.max(0, targetTime - Date.now())
       setTimeLeftMs(remaining)

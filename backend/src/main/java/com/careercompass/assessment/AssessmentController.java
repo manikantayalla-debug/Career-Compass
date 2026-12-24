@@ -1,5 +1,6 @@
 package com.careercompass.assessment;
 
+import com.careercompass.admin.dto.AssessmentTimeLimitsDto;
 import com.careercompass.assessment.dto.AssessmentResultResponse;
 import com.careercompass.assessment.dto.AssessmentSessionResponse;
 import com.careercompass.assessment.dto.LatestAssessmentSummaryResponse;
@@ -57,6 +58,11 @@ public class AssessmentController {
             @PathVariable UUID assessmentId,
             @RequestBody(required = false) SubmitAssessmentRequest request) {
         return ResponseEntity.ok(assessmentService.submitAssessment(principal.getUserId(), assessmentId, request));
+    }
+
+    @GetMapping("/time-limits")
+    public ResponseEntity<AssessmentTimeLimitsDto> getTimeLimits() {
+        return ResponseEntity.ok(assessmentService.getTimeLimits());
     }
 
     @GetMapping("/latest")

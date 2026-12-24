@@ -4,6 +4,7 @@ import com.careercompass.assessment.Assessment;
 import com.careercompass.assessment.AssessmentQuestion;
 import com.careercompass.assessment.AssessmentQuestionRepository;
 import com.careercompass.assessment.AssessmentRepository;
+import com.careercompass.assessment.AssessmentSettingsService;
 import com.careercompass.assessment.AssessmentStatus;
 import com.careercompass.assessment.QuestionStatus;
 import com.careercompass.assessment.QuestionType;
@@ -51,6 +52,7 @@ public class CodingService {
     private final UserTargetTechnologyRepository userTargetTechnologyRepository;
     private final TechnologyRepository technologyRepository;
     private final CodeExecutionClient codeExecutionClient;
+    private final AssessmentSettingsService assessmentSettingsService;
     private final SkillGapService skillGapService;
 
     @CacheEvict(cacheNames = CacheConfig.DASHBOARD_CACHE, key = "#userId")
@@ -85,11 +87,17 @@ public class CodingService {
             dtos.add(toProblemDto(problems.get(i), i + 1));
         }
 
+        int durationMinutes =
+                assessmentSettingsService != null && assessmentSettingsService.getCodingDurationMinutes() > 0
+                        ? assessmentSettingsService.getCodingDurationMinutes()
+                        : AssessmentSettingsService.DEFAULT_CODING_DURATION_MINUTES;
+
         return new CodingSessionResponse(
                 assessment.getAssessmentId(),
                 assessment.getCareer().getCareerName(),
                 assessment.getStrikeCount(),
                 MAX_STRIKES,
+                durationMinutes,
                 dtos);
     }
 
