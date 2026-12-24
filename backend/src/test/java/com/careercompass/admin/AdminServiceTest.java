@@ -9,12 +9,16 @@ import static org.mockito.Mockito.when;
 import com.careercompass.admin.dto.AdminContentResponse;
 import com.careercompass.admin.dto.AdminDashboardResponse;
 import com.careercompass.admin.dto.AdminMcqItemDto;
+import com.careercompass.admin.dto.AdminReportsResponse;
 import com.careercompass.assessment.Assessment;
 import com.careercompass.assessment.AssessmentRepository;
 import com.careercompass.assessment.AssessmentStatus;
+import com.careercompass.assessment.AssessmentViolation;
+import com.careercompass.assessment.AssessmentViolationRepository;
 import com.careercompass.assessment.Difficulty;
 import com.careercompass.assessment.McqQuestion;
 import com.careercompass.assessment.McqQuestionRepository;
+import com.careercompass.assessment.ViolationType;
 import com.careercompass.career.Career;
 import com.careercompass.career.CareerRepository;
 import com.careercompass.career.Skill;
@@ -59,6 +63,9 @@ class AdminServiceTest {
 
     @Mock
     private CodingQuestionRepository codingQuestionRepository;
+
+    @Mock
+    private AssessmentViolationRepository assessmentViolationRepository;
 
     @InjectMocks
     private AdminService adminService;
@@ -154,6 +161,50 @@ class AdminServiceTest {
         AdminMcqItemDto result = adminService.toggleMcqQuestion(5L);
 
         assertFalse(result.active());
+    }
+
+    @Test
+    void getReports_returnsStudentReportsAndViolations() {
+        UUID assessmentId = UUID.randomUUID();
+        User student = User.builder()
+                .fullName("Priya Nair")
+                .email("priya@example.edu")
+                .role(Role.STUDENT)
+                .build();
+        Career career = Career.builder().careerName("Java Backend Engineer").build();
+        Assessment assessment = Assessment.builder()
+                .assessmentId(assessmentId)
+                .user(student)
+                .career(career)
+                .status(AssessmentStatus.SUBMITTED)
+                .mcqScore(BigDecimal.valueOf(70))
+                .codingScore(BigDecimal.valueOf(80))
+                .totalScore(BigDecimal.valueOf(75))
+                .strikeCount(1)
+                .completedAt(Instant.parse("2026-12-24T10:00:00Z"))
+                .build();
+        AssessmentViolation violation = AssessmentViolation.builder()
+                .violationId(100L)
+                .assessment(assessment)
+                .violationType(ViolationType.FULLSCREEN_EXIT)
+                .strikeNumber(1)
+                .loggedAt(Instant.parse("2026-12-24T09:50:00Z"))
+                .snapshotData("data:image/webp;base64,abc")
+                .build();
+
+        when(assessmentRepository.findAllByStatusInOrderByCompletedAtDesc(anyCollection()))
+                .thenReturn(List.of(assessment));
+        when(readinessResultRepository.findByAssessment_AssessmentId(assessmentId))
+                .thenReturn(Optional.empty());
+        when(assessmentViolationRepository.findTop25ByOrderByLoggedAtDesc()).thenReturn(List.of(violation));
+
+        AdminReportsResponse response = adminService.getReports();
+
+        assertEquals(1, response.studentReports().size());
+        assertEquals("Priya Nair", response.studentReports().get(0).studentName());
+        assertEquals(75, response.studentReports().get(0).readiness());
+        assertEquals(1, response.violations().size());
+        assertEquals("FULLSCREEN_EXIT", response.violations().get(0).violationType());
     }
 
     private Topic buildTopic(String techName, String topicName) {

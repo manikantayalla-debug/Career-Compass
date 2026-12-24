@@ -4,6 +4,7 @@ import com.careercompass.admin.dto.AdminCodingItemDto;
 import com.careercompass.admin.dto.AdminContentResponse;
 import com.careercompass.admin.dto.AdminDashboardResponse;
 import com.careercompass.admin.dto.AdminMcqItemDto;
+import com.careercompass.admin.dto.AdminReportsResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,6 +28,11 @@ public class AdminController {
     @GetMapping("/content")
     public ResponseEntity<AdminContentResponse> getContentSummary() {
         return ResponseEntity.ok(adminService.getContentSummary());
+    }
+
+    @GetMapping("/reports")
+    public ResponseEntity<AdminReportsResponse> getReports() {
+        return ResponseEntity.ok(adminService.getReports());
     }
 
     @PatchMapping("/questions/mcq/{questionId}/toggle")

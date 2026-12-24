@@ -4,10 +4,15 @@ import com.careercompass.admin.dto.AdminCodingItemDto;
 import com.careercompass.admin.dto.AdminContentResponse;
 import com.careercompass.admin.dto.AdminDashboardResponse;
 import com.careercompass.admin.dto.AdminMcqItemDto;
+import com.careercompass.admin.dto.AdminReportsResponse;
+import com.careercompass.admin.dto.AdminStudentReportDto;
+import com.careercompass.admin.dto.AdminViolationItemDto;
 import com.careercompass.admin.dto.RecentActivityItemDto;
 import com.careercompass.assessment.Assessment;
 import com.careercompass.assessment.AssessmentRepository;
 import com.careercompass.assessment.AssessmentStatus;
+import com.careercompass.assessment.AssessmentViolation;
+import com.careercompass.assessment.AssessmentViolationRepository;
 import com.careercompass.assessment.McqQuestion;
 import com.careercompass.assessment.McqQuestionRepository;
 import com.careercompass.career.CareerRepository;
@@ -42,6 +47,7 @@ public class AdminService {
     private final ReadinessResultRepository readinessResultRepository;
     private final McqQuestionRepository mcqQuestionRepository;
     private final CodingQuestionRepository codingQuestionRepository;
+    private final AssessmentViolationRepository assessmentViolationRepository;
 
     @Transactional(readOnly = true)
     public AdminDashboardResponse getDashboardSummary() {
@@ -74,6 +80,20 @@ public class AdminService {
         long activeCoding = codings.stream().filter(AdminCodingItemDto::active).count();
 
         return new AdminContentResponse(mcqs.size(), activeMcq, codings.size(), activeCoding, mcqs, codings);
+    }
+
+    @Transactional(readOnly = true)
+    public AdminReportsResponse getReports() {
+        List<AdminStudentReportDto> studentReports =
+                assessmentRepository.findAllByStatusInOrderByCompletedAtDesc(COMPLETED_STATUSES).stream()
+                        .map(this::toStudentReportDto)
+                        .toList();
+
+        List<AdminViolationItemDto> violations = assessmentViolationRepository.findTop25ByOrderByLoggedAtDesc().stream()
+                .map(this::toViolationDto)
+                .toList();
+
+        return new AdminReportsResponse(studentReports, violations);
     }
 
     @Transactional
@@ -116,6 +136,43 @@ public class AdminService {
                 q.getDifficulty().name(),
                 q.getPoints(),
                 q.isActive());
+    }
+
+    private AdminStudentReportDto toStudentReportDto(Assessment assessment) {
+        ReadinessResult readiness = readinessResultRepository
+                .findByAssessment_AssessmentId(assessment.getAssessmentId())
+                .orElse(null);
+
+        BigDecimal rawScore = readiness != null
+                ? readiness.getReadinessScore()
+                : (assessment.getTotalScore() != null ? assessment.getTotalScore() : BigDecimal.ZERO);
+
+        int readinessPct = rawScore.setScale(0, RoundingMode.HALF_UP).intValue();
+        String statusLabel = formatReadinessLabel(readiness != null ? readiness.getReadinessStatus() : null, rawScore);
+
+        return new AdminStudentReportDto(
+                assessment.getAssessmentId(),
+                assessment.getUser().getFullName(),
+                assessment.getUser().getEmail(),
+                assessment.getCareer().getCareerName(),
+                assessment.getMcqScore() != null ? assessment.getMcqScore() : BigDecimal.ZERO,
+                assessment.getCodingScore() != null ? assessment.getCodingScore() : BigDecimal.ZERO,
+                readinessPct,
+                statusLabel,
+                assessment.getStrikeCount(),
+                assessment.getCompletedAt());
+    }
+
+    private AdminViolationItemDto toViolationDto(AssessmentViolation v) {
+        return new AdminViolationItemDto(
+                v.getViolationId(),
+                v.getAssessment().getAssessmentId(),
+                v.getAssessment().getUser().getFullName(),
+                v.getAssessment().getUser().getEmail(),
+                v.getViolationType().name(),
+                v.getStrikeNumber(),
+                v.getLoggedAt(),
+                v.getSnapshotData());
     }
 
     private RecentActivityItemDto toRecentActivityItem(Assessment assessment) {

@@ -20,4 +20,7 @@ public interface AssessmentRepository extends JpaRepository<Assessment, UUID> {
 
     @EntityGraph(attributePaths = {"user", "career"})
     List<Assessment> findTop10ByStatusInOrderByCompletedAtDesc(Collection<AssessmentStatus> statuses);
+
+    @EntityGraph(attributePaths = {"user", "career"})
+    List<Assessment> findAllByStatusInOrderByCompletedAtDesc(Collection<AssessmentStatus> statuses);
 }
