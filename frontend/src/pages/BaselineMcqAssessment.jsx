@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useSearchParams, useNavigate } from 'react-router-dom'
 import AssessmentTopbar from '../components/AssessmentTopbar.jsx'
 import StatusBadge from '../components/StatusBadge.jsx'
 import useProctoring from '../hooks/useProctoring.js'
@@ -13,6 +13,8 @@ function formatCountdown(msRemaining) {
 
 export default function BaselineMcqAssessment() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const isReassessment = searchParams.get('mode') === 'reassessment'
   const [careerName, setCareerName] = useState('')
   const [hasInProgress, setHasInProgress] = useState(false)
   const [session, setSession] = useState(null)
@@ -165,7 +167,10 @@ export default function BaselineMcqAssessment() {
       }
 
       const token = localStorage.getItem('cc_token')
-      const res = await fetch('/api/assessments/start', {
+      const startEndpoint = isReassessment
+        ? '/api/assessments/reassessment/start'
+        : '/api/assessments/start'
+      const res = await fetch(startEndpoint, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
       })
