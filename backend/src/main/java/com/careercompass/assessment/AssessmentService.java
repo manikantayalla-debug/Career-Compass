@@ -65,9 +65,23 @@ public class AssessmentService {
             })
     @Transactional
     public AssessmentSessionResponse startOrResumeBaseline(UUID userId) {
+        return startOrResumeSession(userId, AssessmentType.BASELINE);
+    }
+
+    @Caching(
+            evict = {
+                @CacheEvict(cacheNames = CacheConfig.DASHBOARD_CACHE, key = "#userId"),
+                @CacheEvict(cacheNames = CacheConfig.SKILL_GAP_SUMMARY_CACHE, key = "#userId")
+            })
+    @Transactional
+    public AssessmentSessionResponse startOrResumeReassessment(UUID userId) {
+        return startOrResumeSession(userId, AssessmentType.REASSESSMENT);
+    }
+
+    private AssessmentSessionResponse startOrResumeSession(UUID userId, AssessmentType assessmentType) {
         Assessment existing = assessmentRepository
                 .findFirstByUser_UserIdAndAssessmentTypeAndStatusOrderByStartedAtDesc(
-                        userId, AssessmentType.BASELINE, AssessmentStatus.IN_PROGRESS)
+                        userId, assessmentType, AssessmentStatus.IN_PROGRESS)
                 .orElse(null);
 
         if (existing != null) {
@@ -125,7 +139,7 @@ public class AssessmentService {
         Assessment assessment = assessmentRepository.save(Assessment.builder()
                 .user(user)
                 .career(profile.getCareer())
-                .assessmentType(AssessmentType.BASELINE)
+                .assessmentType(assessmentType)
                 .status(AssessmentStatus.IN_PROGRESS)
                 .strikeCount(0)
                 .durationMinutes(durationMinutes)

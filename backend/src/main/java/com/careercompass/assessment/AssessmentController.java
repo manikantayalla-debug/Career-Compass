@@ -8,6 +8,7 @@ import com.careercompass.assessment.dto.LogViolationRequest;
 import com.careercompass.assessment.dto.SaveAnswerRequest;
 import com.careercompass.assessment.dto.SubmitAssessmentRequest;
 import com.careercompass.assessment.dto.ViolationResponse;
+import com.careercompass.progress.ProgressService;
 import com.careercompass.security.CustomUserDetails;
 import jakarta.validation.Valid;
 import java.util.UUID;
@@ -28,11 +29,19 @@ import org.springframework.web.bind.annotation.RestController;
 public class AssessmentController {
 
     private final AssessmentService assessmentService;
+    private final ProgressService progressService;
 
     @PostMapping("/start")
     public ResponseEntity<AssessmentSessionResponse> startOrResumeBaseline(
             @AuthenticationPrincipal CustomUserDetails principal) {
         return ResponseEntity.ok(assessmentService.startOrResumeBaseline(principal.getUserId()));
+    }
+
+    @PostMapping("/reassessment/start")
+    public ResponseEntity<AssessmentSessionResponse> startOrResumeReassessment(
+            @AuthenticationPrincipal CustomUserDetails principal) {
+        progressService.assertReassessmentEligible(principal.getUserId());
+        return ResponseEntity.ok(assessmentService.startOrResumeReassessment(principal.getUserId()));
     }
 
     @PutMapping("/{assessmentId}/answers")

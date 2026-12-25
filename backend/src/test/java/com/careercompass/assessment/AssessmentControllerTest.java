@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.careercompass.assessment.dto.LatestAssessmentSummaryResponse;
 import com.careercompass.common.exception.ResourceNotFoundException;
 import com.careercompass.config.SecurityConfig;
+import com.careercompass.progress.ProgressService;
 import com.careercompass.security.CustomUserDetails;
 import com.careercompass.security.CustomUserDetailsService;
 import com.careercompass.security.JwtService;
@@ -34,6 +35,9 @@ class AssessmentControllerTest {
 
     @MockitoBean
     private AssessmentService assessmentService;
+
+    @MockitoBean
+    private ProgressService progressService;
 
     @MockitoBean
     private JwtService jwtService;

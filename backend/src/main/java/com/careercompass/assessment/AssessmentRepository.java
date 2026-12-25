@@ -14,6 +14,8 @@ public interface AssessmentRepository extends JpaRepository<Assessment, UUID> {
 
     Optional<Assessment> findFirstByUser_UserIdOrderByStartedAtDesc(UUID userId);
 
+    List<Assessment> findByUser_UserIdOrderByStartedAtAsc(UUID userId);
+
     Optional<Assessment> findByAssessmentIdAndUser_UserId(UUID assessmentId, UUID userId);
 
     long countByStatusIn(Collection<AssessmentStatus> statuses);
