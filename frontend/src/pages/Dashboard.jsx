@@ -14,6 +14,7 @@ import topicJsIcon from '../assets/icons/topic-js.svg'
 export default function Dashboard() {
   const navigate = useNavigate()
   const [dashboard, setDashboard] = useState(null)
+  const [eligibility, setEligibility] = useState(null)
 
   const storedUser = (() => {
     try {
@@ -36,9 +37,16 @@ export default function Dashboard() {
     Promise.all([
       fetch('/api/careers/selection', { headers }),
       fetch('/api/dashboard', { headers }),
+      fetch('/api/progress/reassessment-eligibility', { headers }).catch(
+        () => null
+      ),
     ])
-      .then(async ([selectionRes, dashRes]) => {
-        if (selectionRes.status === 401 || dashRes.status === 401) {
+      .then(async ([selectionRes, dashRes, eligRes]) => {
+        if (
+          selectionRes.status === 401 ||
+          dashRes.status === 401 ||
+          eligRes?.status === 401
+        ) {
           localStorage.removeItem('cc_token')
           localStorage.removeItem('cc_user')
           localStorage.removeItem('cc_onboarding_complete')
@@ -58,6 +66,10 @@ export default function Dashboard() {
         if (dashRes.ok) {
           const payload = await dashRes.json()
           if (!cancelled) setDashboard(payload)
+        }
+        if (eligRes?.ok) {
+          const eligPayload = await eligRes.json()
+          if (!cancelled) setEligibility(eligPayload)
         }
       })
       .catch(() => {})
@@ -94,6 +106,13 @@ export default function Dashboard() {
   const skillsToImproveCount = dashboard?.skillsToImproveCount ?? 0
   const topGaps = dashboard?.topGaps || []
 
+  const roadmapDone = Boolean(eligibility?.roadmapCompleted)
+  const roadmapInProgress = Boolean(eligibility?.hasRoadmap) && !roadmapDone
+  const reassessmentDone = (eligibility?.reassessmentAttempts ?? 0) > 0
+  const reassessmentActive =
+    Boolean(eligibility?.hasInProgressReassessment) ||
+    (Boolean(eligibility?.eligible) && !reassessmentDone)
+
   const stages = [
     {
       id: 1,
@@ -118,14 +137,34 @@ export default function Dashboard() {
     {
       id: 3,
       title: 'Personalized Roadmap',
-      status: hasCompletedAssessment ? 'Ready to start' : 'Pending',
-      state: hasCompletedAssessment ? 'active' : 'pending',
+      status: roadmapDone
+        ? 'Completed'
+        : roadmapInProgress
+          ? `In progress (${eligibility?.completionPercentage ?? 0}%)`
+          : hasCompletedAssessment
+            ? 'Ready to start'
+            : 'Pending',
+      state: roadmapDone
+        ? 'done'
+        : roadmapInProgress || hasCompletedAssessment
+          ? 'active'
+          : 'pending',
     },
     {
       id: 4,
       title: 'Reassessment',
-      status: 'Pending',
-      state: 'pending',
+      status: reassessmentDone
+        ? 'Completed'
+        : eligibility?.hasInProgressReassessment
+          ? 'In progress'
+          : eligibility?.eligible
+            ? 'Unlocked'
+            : 'Pending',
+      state: reassessmentDone
+        ? 'done'
+        : reassessmentActive
+          ? 'active'
+          : 'pending',
     },
   ]
 

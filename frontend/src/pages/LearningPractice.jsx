@@ -818,6 +818,13 @@ export default function LearningPractice() {
                 <button
                   type="button"
                   className="cc-btn cc-btn--sm cc-btn--outline"
+                  onClick={() => handleCodingLangChange(codingLang)}
+                >
+                  Reset Code
+                </button>
+                <button
+                  type="button"
+                  className="cc-btn cc-btn--sm cc-btn--outline"
                   onClick={() => setCodingModal(null)}
                 >
                   Close
@@ -828,7 +835,7 @@ export default function LearningPractice() {
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'minmax(260px, 1fr) minmax(360px, 1.4fr)',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
                 gap: 16,
               }}
             >
