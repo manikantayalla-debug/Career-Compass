@@ -219,6 +219,18 @@ public class RoadmapService {
             }
         }
 
+        List<McqQuestion> pooledPractice =
+                new ArrayList<>(mcqQuestionRepository.findPracticePoolByTopicId(topic.getTopicId()));
+        if (pooledPractice.size() >= limit) {
+            Collections.shuffle(pooledPractice);
+            List<McqQuestion> reused = pooledPractice.stream().limit(limit).toList();
+            rawPayload.put(
+                    cacheKey, reused.stream().map(McqQuestion::getQuestionId).toList());
+            roadmap.setRawAiPayload(rawPayload);
+            roadmapRepository.save(roadmap);
+            return new PracticeMcqResponse(taskId, topic.getTopicName(), target, toMcqDtos(reused));
+        }
+
         List<GeneratedPracticeMcq> aiMcqs =
                 roadmapAiClient.generatePracticeMcqs(topic.getTopicName(), techName, task.getDescription(), limit);
         if (aiMcqs != null && !aiMcqs.isEmpty()) {
@@ -369,6 +381,14 @@ public class RoadmapService {
 
         Topic topic = task.getRoadmapTopic().getTopic();
         String techName = topic.getSkill().getTechnology().getTechnologyName();
+
+        List<CodingQuestion> pooledCoding = codingQuestionRepository.findPracticePoolByTopicId(topic.getTopicId());
+        if (!pooledCoding.isEmpty()) {
+            CodingQuestion reused = pooledCoding.get(0);
+            task.setCodingQuestion(reused);
+            roadmapTaskRepository.save(task);
+            return codingService.getPracticeProblem(reused.getCodingId());
+        }
 
         GeneratedPracticeCoding aiCoding = roadmapAiClient
                 .generatePracticeCoding(topic.getTopicName(), techName, task.getDescription())
