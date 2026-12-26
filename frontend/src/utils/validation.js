@@ -5,7 +5,7 @@ export const PASSWORD_REGEX =
   /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s])\S{6,72}$/
 
 export const PASSWORD_ERROR_MESSAGE =
-  'Password must be 6-72 characters with uppercase, lowercase, number, special character, and no spaces'
+  'Password must be at least 6 characters long with uppercase, lowercase, number, special character, and no spaces'
 
 export function isValidEmail(email) {
   return typeof email === 'string' && EMAIL_REGEX.test(email.trim())
