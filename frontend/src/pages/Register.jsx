@@ -2,7 +2,12 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import AuthLayout from '../components/AuthLayout.jsx'
 import { Arrow, Eye } from '../components/Icons.jsx'
-import { getApiErrorMessage, isValidEmail } from '../utils/validation.js'
+import {
+  PASSWORD_ERROR_MESSAGE,
+  getApiErrorMessage,
+  isStrongPassword,
+  isValidEmail,
+} from '../utils/validation.js'
 
 export default function Register() {
   const navigate = useNavigate()
@@ -46,6 +51,10 @@ export default function Register() {
     }
     if (!isValidEmail(trimmedEmail)) {
       setError('Please enter a valid email address (e.g. name@example.com)')
+      return
+    }
+    if (!isStrongPassword(form.password)) {
+      setError(PASSWORD_ERROR_MESSAGE)
       return
     }
     if (form.password !== form.confirm) {

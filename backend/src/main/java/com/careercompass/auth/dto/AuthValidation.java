@@ -8,5 +8,10 @@ public final class AuthValidation {
 
     public static final String EMAIL_MESSAGE = "Email must be valid";
 
+    public static final String PASSWORD_REGEX = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z0-9\\s])\\S{6,72}$";
+
+    public static final String PASSWORD_MESSAGE =
+            "Password must be 6-72 characters with uppercase, lowercase, number, special character, and no spaces";
+
     private AuthValidation() {}
 }

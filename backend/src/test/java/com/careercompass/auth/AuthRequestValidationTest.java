@@ -64,4 +64,20 @@ class AuthRequestValidationTest {
         assertFalse(validator.validate(login).isEmpty(), "Expected invalid login email: " + email);
         assertFalse(validator.validate(register).isEmpty(), "Expected invalid register email: " + email);
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Abc1!x", "Pass123!", "Str0ng#Pass_2026"})
+    void strongPasswords_passForRegister(String password) {
+        RegisterRequest register = new RegisterRequest("Aarav Sharma", "aarav@imcc.edu", password, null);
+
+        assertTrue(validator.validate(register).isEmpty(), "Expected valid password: " + password);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "Ab1!x", "abcdef", "Abcdef", "Abcde1", "abc123!", "ABC123!", "Abc 123!"})
+    void weakPasswords_failForRegister(String password) {
+        RegisterRequest register = new RegisterRequest("Aarav Sharma", "aarav@imcc.edu", password, null);
+
+        assertFalse(validator.validate(register).isEmpty(), "Expected invalid password: " + password);
+    }
 }
