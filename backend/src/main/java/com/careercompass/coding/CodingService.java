@@ -32,6 +32,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
@@ -43,6 +47,11 @@ public class CodingService {
 
     static final int MAX_CODING_PROBLEMS = 2;
     static final int MAX_STRIKES = 3;
+    private static final ExecutorService PISTON_EXECUTOR = Executors.newFixedThreadPool(4, r -> {
+        Thread t = new Thread(r, "piston-exec");
+        t.setDaemon(true);
+        return t;
+    });
 
     private final AssessmentRepository assessmentRepository;
     private final AssessmentQuestionRepository assessmentQuestionRepository;
@@ -514,10 +523,34 @@ public class CodingService {
         String firstStdout = "";
         String firstStderr = "";
 
-        for (int i = 0; i < cases.size(); i++) {
+        List<CodeExecutionClient.ExecutionOutcome> outcomes = new ArrayList<>(cases.size());
+        CodeExecutionClient.ExecutionOutcome firstOutcome = codeExecutionClient.execute(
+                request.language(), executableCode, cases.get(0).getInputData(), timeLimitMs);
+        outcomes.add(firstOutcome);
+
+        if (!"COMPILE_ERROR".equals(firstOutcome.status()) && cases.size() > 1) {
+            List<CompletableFuture<CodeExecutionClient.ExecutionOutcome>> futures = new ArrayList<>(cases.size() - 1);
+            for (int i = 1; i < cases.size(); i++) {
+                String stdin = cases.get(i).getInputData();
+                futures.add(CompletableFuture.supplyAsync(
+                        () -> codeExecutionClient.execute(request.language(), executableCode, stdin, timeLimitMs),
+                        PISTON_EXECUTOR));
+            }
+            try {
+                for (CompletableFuture<CodeExecutionClient.ExecutionOutcome> future : futures) {
+                    outcomes.add(future.join());
+                }
+            } catch (CompletionException ex) {
+                if (ex.getCause() instanceof RuntimeException runtimeEx) {
+                    throw runtimeEx;
+                }
+                throw ex;
+            }
+        }
+
+        for (int i = 0; i < outcomes.size(); i++) {
             TestCase tc = cases.get(i);
-            CodeExecutionClient.ExecutionOutcome outcome =
-                    codeExecutionClient.execute(request.language(), executableCode, tc.getInputData(), timeLimitMs);
+            CodeExecutionClient.ExecutionOutcome outcome = outcomes.get(i);
 
             String actual = outcome.stdout() != null ? outcome.stdout().trim() : "";
             String expected =
@@ -545,10 +578,6 @@ public class CodingService {
 
             results.add(new TestCaseRunResultDto(
                     i + 1, tc.isHidden(), passed, caseStatus, tc.getInputData(), expected, actual, outcome.stderr()));
-
-            if ("COMPILE_ERROR".equals(outcome.status())) {
-                break;
-            }
         }
 
         return new ExecutionSummary(overallStatus, passedCount, cases.size(), firstStdout, firstStderr, results);

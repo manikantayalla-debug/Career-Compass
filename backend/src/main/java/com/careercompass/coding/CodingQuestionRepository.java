@@ -35,6 +35,17 @@ public interface CodingQuestionRepository extends JpaRepository<CodingQuestion, 
             join fetch cq.topic tp
             join fetch tp.skill s
             join fetch s.technology tech
+            where cq.active = false and tp.topicId = :topicId
+            order by cq.codingId asc
+            """)
+    List<CodingQuestion> findPracticePoolByTopicId(@Param("topicId") Long topicId);
+
+    @Query(
+            """
+            select cq from CodingQuestion cq
+            join fetch cq.topic tp
+            join fetch tp.skill s
+            join fetch s.technology tech
             order by cq.codingId asc
             """)
     List<CodingQuestion> findAllWithHierarchy();
