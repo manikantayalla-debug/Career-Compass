@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import AuthLayout from '../components/AuthLayout.jsx'
 import { Arrow, Eye } from '../components/Icons.jsx'
+import { getApiErrorMessage, isValidEmail } from '../utils/validation.js'
 
 export default function Login() {
   const navigate = useNavigate()
@@ -14,16 +15,21 @@ export default function Login() {
   const submit = async (e) => {
     e.preventDefault()
     setError('')
+    const trimmedEmail = email.trim()
+    if (!isValidEmail(trimmedEmail)) {
+      setError('Please enter a valid email address (e.g. name@example.com)')
+      return
+    }
     setLoading(true)
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email: trimmedEmail, password }),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        setError(data.message || 'Invalid email or password')
+        setError(getApiErrorMessage(data, 'Invalid email or password'))
         return
       }
       localStorage.setItem('cc_token', data.accessToken)
@@ -104,12 +110,6 @@ export default function Login() {
           >
             <Eye />
           </button>
-        </div>
-
-        <div className="row">
-          <label className="remember">
-            <input type="checkbox" /> Remember me
-          </label>
         </div>
 
         {error && (

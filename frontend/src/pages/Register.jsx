@@ -2,6 +2,12 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import AuthLayout from '../components/AuthLayout.jsx'
 import { Arrow, Eye } from '../components/Icons.jsx'
+import {
+  PASSWORD_ERROR_MESSAGE,
+  getApiErrorMessage,
+  isStrongPassword,
+  isValidEmail,
+} from '../utils/validation.js'
 
 export default function Register() {
   const navigate = useNavigate()
@@ -36,10 +42,19 @@ export default function Register() {
   const submit = async (e) => {
     e.preventDefault()
     const trimmedName = form.name.trim()
+    const trimmedEmail = form.email.trim()
     if (!/^[A-Za-z]+(?:\s+[A-Za-z]+)*$/.test(trimmedName)) {
       setError(
         'Full name must contain only alphabetic letters (no numbers or special characters)'
       )
+      return
+    }
+    if (!isValidEmail(trimmedEmail)) {
+      setError('Please enter a valid email address (e.g. name@example.com)')
+      return
+    }
+    if (!isStrongPassword(form.password)) {
+      setError(PASSWORD_ERROR_MESSAGE)
       return
     }
     if (form.password !== form.confirm) {
@@ -53,16 +68,13 @@ export default function Register() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           fullName: trimmedName,
-          email: form.email,
+          email: trimmedEmail,
           password: form.password,
         }),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        const firstFieldError = data.fieldErrors
-          ? Object.values(data.fieldErrors)[0]
-          : null
-        setError(firstFieldError || data.message || 'Registration failed')
+        setError(getApiErrorMessage(data, 'Registration failed'))
         return
       }
       localStorage.setItem('cc_token', data.accessToken)
