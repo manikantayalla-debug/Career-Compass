@@ -303,7 +303,9 @@ export default function LearningPractice() {
           <h2 style={{ fontSize: 18, fontWeight: 600, marginBottom: 8 }}>
             No Roadmap Yet
           </h2>
-          <p style={{ fontSize: 14, color: '#64748b', marginBottom: 16 }}>
+          <p
+            style={{ fontSize: 14, color: 'var(--cc-muted)', marginBottom: 16 }}
+          >
             Complete your Baseline MCQ and Coding assessments first so we can
             analyze your skill gaps and generate a personalized roadmap.
           </p>
@@ -346,7 +348,11 @@ export default function LearningPractice() {
                 </div>
                 {roadmap.summary && (
                   <p
-                    style={{ fontSize: 13, color: '#475569', lineHeight: 1.5 }}
+                    style={{
+                      fontSize: 13,
+                      color: 'var(--cc-muted)',
+                      lineHeight: 1.5,
+                    }}
                   >
                     {roadmap.summary}
                   </p>
@@ -419,7 +425,7 @@ export default function LearningPractice() {
                         style={{
                           fontSize: 12,
                           fontWeight: 600,
-                          color: '#64748b',
+                          color: 'var(--cc-muted)',
                           marginRight: 8,
                         }}
                       >
@@ -432,7 +438,7 @@ export default function LearningPractice() {
                         style={{
                           marginLeft: 8,
                           fontSize: 12,
-                          color: '#64748b',
+                          color: 'var(--cc-muted)',
                         }}
                       >
                         ({topic.technologyName} · {topic.skillName})
@@ -459,8 +465,10 @@ export default function LearningPractice() {
                         style={{
                           padding: 14,
                           borderRadius: 8,
-                          border: '1px solid #e2e8f0',
-                          background: task.completed ? '#f8fafc' : '#ffffff',
+                          border: '1px solid var(--cc-border)',
+                          background: task.completed
+                            ? 'var(--cc-input-bg)'
+                            : 'var(--cc-surface-elevated, var(--cc-surface))',
                           display: 'flex',
                           justifyContent: 'space-between',
                           alignItems: 'center',
@@ -502,7 +510,7 @@ export default function LearningPractice() {
                             <p
                               style={{
                                 fontSize: 13,
-                                color: '#64748b',
+                                color: 'var(--cc-muted)',
                                 lineHeight: 1.45,
                               }}
                             >
@@ -616,7 +624,7 @@ export default function LearningPractice() {
                 <h2 style={{ fontSize: 18, fontWeight: 600 }}>
                   MCQ Drill: {mcqModal.topicName}
                 </h2>
-                <p style={{ fontSize: 12, color: '#64748b' }}>
+                <p style={{ fontSize: 12, color: 'var(--cc-muted)' }}>
                   Target score to auto-complete:{' '}
                   {mcqModal.targetScorePercentage}%
                 </p>
@@ -631,7 +639,7 @@ export default function LearningPractice() {
             </div>
 
             {mcqModal.questions.length === 0 ? (
-              <p style={{ fontSize: 14, color: '#64748b' }}>
+              <p style={{ fontSize: 14, color: 'var(--cc-muted)' }}>
                 No practice MCQs found in the question bank for this topic yet.
               </p>
             ) : mcqResult ? (
@@ -650,7 +658,7 @@ export default function LearningPractice() {
                       Score: {mcqResult.correctCount}/{mcqResult.totalCount} (
                       {Math.round(Number(mcqResult.scorePercentage))}%)
                     </strong>
-                    <p style={{ fontSize: 12, color: '#64748b' }}>
+                    <p style={{ fontSize: 12, color: 'var(--cc-muted)' }}>
                       {mcqResult.passed
                         ? 'Target reached — task marked complete!'
                         : 'Below target — review the explanations and try again.'}
@@ -667,8 +675,10 @@ export default function LearningPractice() {
                     style={{
                       padding: 12,
                       borderRadius: 8,
-                      border: `1px solid ${fb.correct ? '#bbf7d0' : '#fecaca'}`,
-                      background: fb.correct ? '#f0fdf4' : '#fef2f2',
+                      border: `1px solid ${fb.correct ? 'var(--cc-green-accent)' : 'var(--cc-red-text)'}`,
+                      background: fb.correct
+                        ? 'var(--cc-green-bg)'
+                        : 'var(--cc-red-bg)',
                       fontSize: 13,
                       display: 'grid',
                       gap: 4,
@@ -682,7 +692,7 @@ export default function LearningPractice() {
                       {fb.correctOptionId}
                     </span>
                     {fb.explanation && (
-                      <span style={{ color: '#475569' }}>
+                      <span style={{ color: 'var(--cc-muted)' }}>
                         Explanation: {fb.explanation}
                       </span>
                     )}
@@ -698,7 +708,7 @@ export default function LearningPractice() {
                       style={{
                         padding: 14,
                         borderRadius: 8,
-                        border: '1px solid #e2e8f0',
+                        border: '1px solid var(--cc-border)',
                         display: 'grid',
                         gap: 8,
                       }}
@@ -794,7 +804,7 @@ export default function LearningPractice() {
                 <h2 style={{ fontSize: 18, fontWeight: 600 }}>
                   {codingModal.problem.title}
                 </h2>
-                <span style={{ fontSize: 12, color: '#64748b' }}>
+                <span style={{ fontSize: 12, color: 'var(--cc-muted)' }}>
                   {codingModal.problem.technologyName} ·{' '}
                   {codingModal.problem.topicName} ·{' '}
                   {codingModal.problem.difficulty}
@@ -807,7 +817,9 @@ export default function LearningPractice() {
                   style={{
                     padding: '6px 10px',
                     borderRadius: 6,
-                    border: '1px solid #cbd5e1',
+                    border: '1px solid var(--cc-border-input)',
+                    background: 'var(--cc-input-bg)',
+                    color: 'var(--cc-text)',
                     fontSize: 13,
                   }}
                 >
@@ -845,7 +857,7 @@ export default function LearningPractice() {
                   gap: 10,
                   alignContent: 'start',
                   fontSize: 13,
-                  color: '#334155',
+                  color: 'var(--cc-text)',
                 }}
               >
                 <p style={{ whiteSpace: 'pre-wrap', lineHeight: 1.55 }}>
@@ -858,7 +870,7 @@ export default function LearningPractice() {
                       style={{
                         marginTop: 4,
                         padding: 8,
-                        background: '#f8fafc',
+                        background: 'var(--cc-input-bg)',
                         borderRadius: 6,
                         fontSize: 12,
                         whiteSpace: 'pre-wrap',
@@ -875,9 +887,9 @@ export default function LearningPractice() {
                       key={tc.testCaseId || i}
                       style={{
                         padding: 8,
-                        background: '#f8fafc',
+                        background: 'var(--cc-input-bg)',
                         borderRadius: 6,
-                        border: '1px solid #e2e8f0',
+                        border: '1px solid var(--cc-border)',
                         fontSize: 12,
                       }}
                     >
@@ -894,7 +906,7 @@ export default function LearningPractice() {
               <div style={{ display: 'grid', gap: 10 }}>
                 <div
                   style={{
-                    border: '1px solid #cbd5e1',
+                    border: '1px solid var(--cc-border)',
                     borderRadius: 8,
                     overflow: 'hidden',
                   }}
@@ -943,8 +955,8 @@ export default function LearningPractice() {
                     style={{
                       padding: 12,
                       borderRadius: 8,
-                      border: '1px solid #e2e8f0',
-                      background: '#f8fafc',
+                      border: '1px solid var(--cc-border)',
+                      background: 'var(--cc-input-bg)',
                       fontSize: 13,
                       display: 'grid',
                       gap: 6,
