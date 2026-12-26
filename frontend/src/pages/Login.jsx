@@ -112,12 +112,6 @@ export default function Login() {
           </button>
         </div>
 
-        <div className="row">
-          <label className="remember">
-            <input type="checkbox" /> Remember me
-          </label>
-        </div>
-
         {error && (
           <p className="error" role="alert">
             {error}
