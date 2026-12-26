@@ -491,6 +491,7 @@ export default function AdminContent() {
         barTitle="Content Management"
         title="Content Management"
         subtitle="Manage career tracks, technologies, and active assessment questions."
+        rightType="avatar"
       />
 
       <nav className="cc-subnav" aria-label="Content management sections">

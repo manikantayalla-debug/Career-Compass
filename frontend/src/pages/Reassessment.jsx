@@ -67,7 +67,7 @@ export default function Reassessment() {
         rightType="avatar"
         profile={{
           name: studentName,
-          email: storedUser?.email || 'student@careercompass.edu',
+          email: storedUser?.email || '',
           career: careerName,
         }}
         largeSubtitle

@@ -217,7 +217,7 @@ export default function ResultsProgress() {
                 style={{
                   padding: 14,
                   borderRadius: 8,
-                  border: '1px solid #e2e8f0',
+                  border: '1px solid var(--cc-border)',
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',

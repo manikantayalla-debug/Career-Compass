@@ -93,6 +93,7 @@ export default function AdminReports() {
         barTitle="Student Reports"
         title="Student Reports"
         subtitle="Review student assessment performance, readiness, and proctoring logs."
+        rightType="avatar"
       />
 
       {error && (

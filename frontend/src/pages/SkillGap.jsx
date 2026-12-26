@@ -72,7 +72,7 @@ export default function SkillGap() {
         rightType="avatar"
         profile={{
           name: studentName,
-          email: storedUser?.email || 'student@careercompass.edu',
+          email: storedUser?.email || '',
           career: careerName,
         }}
         largeSubtitle
@@ -168,7 +168,7 @@ export default function SkillGap() {
                   style={{
                     padding: 16,
                     borderRadius: 8,
-                    border: '1px solid #e2e8f0',
+                    border: '1px solid var(--cc-border)',
                     display: 'grid',
                     gap: 8,
                   }}
