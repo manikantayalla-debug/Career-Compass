@@ -269,7 +269,7 @@ export default function LearningPractice() {
         rightType="avatar"
         profile={{
           name: studentName,
-          email: storedUser?.email || 'student@careercompass.edu',
+          email: storedUser?.email || '',
           career: careerName,
         }}
         largeSubtitle

@@ -74,6 +74,7 @@ export default function AdminDashboard() {
         barTitle="Admin Dashboard"
         title="Admin Dashboard"
         subtitle="Monitor student readiness, career tracks, and assessment content."
+        rightType="avatar"
       />
 
       {error && (

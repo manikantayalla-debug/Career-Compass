@@ -3,6 +3,14 @@ import { Link } from 'react-router-dom'
 import userIcon from '../assets/icons/user.svg'
 import StatusBadge from './StatusBadge.jsx'
 
+function readStoredUser() {
+  try {
+    return JSON.parse(localStorage.getItem('cc_user') || 'null')
+  } catch {
+    return null
+  }
+}
+
 export default function PortalHeader({
   barTitle = 'Dashboard',
   title,
@@ -10,13 +18,17 @@ export default function PortalHeader({
   rightType = 'badge',
   badgeLabel = 'STUDENT PORTAL',
   largeSubtitle = false,
-  profile = {
-    name: 'Student',
-    email: 'student@careercompass.edu',
-    career: 'Web Developer',
-    role: 'Student',
-  },
+  profile,
 }) {
+  const storedUser = readStoredUser()
+  const isAdmin = profile?.role === 'Admin' || storedUser?.role === 'ADMIN'
+  const resolvedProfile = {
+    name:
+      profile?.name || storedUser?.fullName || (isAdmin ? 'Admin' : 'Student'),
+    email: profile?.email || storedUser?.email || '',
+    career: profile?.career || '',
+    role: profile?.role || (isAdmin ? 'Admin' : 'Student'),
+  }
   const [menuOpen, setMenuOpen] = useState(false)
   const [theme, setTheme] = useState(
     () => localStorage.getItem('cc-theme') || 'light'
@@ -103,8 +115,8 @@ export default function PortalHeader({
               <button
                 type="button"
                 className="portal-avatar-btn"
-                title="Student profile"
-                aria-label="Student profile"
+                title={isAdmin ? 'Admin profile' : 'Student profile'}
+                aria-label={isAdmin ? 'Admin profile' : 'Student profile'}
                 aria-expanded={menuOpen}
                 onClick={() => setMenuOpen((prev) => !prev)}
               >
@@ -112,9 +124,11 @@ export default function PortalHeader({
                   <img src={userIcon} alt="Profile" />
                 </span>
                 <span className="portal-avatar-meta">
-                  <span className="portal-avatar-name">{profile.name}</span>
+                  <span className="portal-avatar-name">
+                    {resolvedProfile.name}
+                  </span>
                   <span className="portal-avatar-role">
-                    {profile.role || 'Student'}
+                    {resolvedProfile.role}
                   </span>
                 </span>
               </button>
@@ -122,26 +136,62 @@ export default function PortalHeader({
               {menuOpen && (
                 <div className="portal-profile-menu">
                   <div className="portal-profile-info">
-                    <p className="portal-profile-name">{profile.name}</p>
-                    <p className="portal-profile-meta">{profile.email}</p>
-                    <p className="portal-profile-meta">
-                      Track: {profile.career}
+                    <p className="portal-profile-name">
+                      {resolvedProfile.name}
                     </p>
+                    {resolvedProfile.email && (
+                      <p className="portal-profile-meta">
+                        {resolvedProfile.email}
+                      </p>
+                    )}
+                    {!isAdmin && resolvedProfile.career && (
+                      <p className="portal-profile-meta">
+                        Track: {resolvedProfile.career}
+                      </p>
+                    )}
                   </div>
-                  <Link
-                    to="/career-selection"
-                    className="portal-profile-link"
-                    onClick={() => setMenuOpen(false)}
-                  >
-                    My Career
-                  </Link>
-                  <Link
-                    to="/results"
-                    className="portal-profile-link"
-                    onClick={() => setMenuOpen(false)}
-                  >
-                    Results & Progress
-                  </Link>
+                  {isAdmin ? (
+                    <>
+                      <Link
+                        to="/admin"
+                        className="portal-profile-link"
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        Admin Dashboard
+                      </Link>
+                      <Link
+                        to="/admin/content"
+                        className="portal-profile-link"
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        Content Management
+                      </Link>
+                      <Link
+                        to="/admin/reports"
+                        className="portal-profile-link"
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        Student Reports
+                      </Link>
+                    </>
+                  ) : (
+                    <>
+                      <Link
+                        to="/career-selection"
+                        className="portal-profile-link"
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        My Career
+                      </Link>
+                      <Link
+                        to="/results"
+                        className="portal-profile-link"
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        Results & Progress
+                      </Link>
+                    </>
+                  )}
                   <Link
                     to="/login"
                     className="portal-profile-link portal-profile-link--danger"

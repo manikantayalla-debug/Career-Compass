@@ -148,6 +148,9 @@ export default function CareerSelection() {
         title="Career & Technology Selection"
         subtitle="Choose your target career track and technologies to personalize your assessment."
         rightType="avatar"
+        profile={{
+          career: currentCareer?.name || '',
+        }}
       />
 
       {loading ? (

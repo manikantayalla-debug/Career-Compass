@@ -72,7 +72,7 @@ export default function SkillGap() {
         rightType="avatar"
         profile={{
           name: studentName,
-          email: storedUser?.email || 'student@careercompass.edu',
+          email: storedUser?.email || '',
           career: careerName,
         }}
         largeSubtitle
