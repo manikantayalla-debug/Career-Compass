@@ -26,7 +26,8 @@ class GeminiRoadmapAiClientTest {
         assertTrue(client.generateRoadmap(input).isEmpty());
         assertTrue(client.generatePracticeMcqs("REST", "REST APIs", "Idempotency", 5)
                 .isEmpty());
-        assertTrue(client.generatePracticeCoding("Arrays", "Java", "Two Sum").isEmpty());
+        assertTrue(client.generatePracticeCoding("Arrays", "Java", "Two Sum", List.of())
+                .isEmpty());
     }
 
     @Test

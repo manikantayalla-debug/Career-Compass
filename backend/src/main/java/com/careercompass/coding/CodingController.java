@@ -2,6 +2,7 @@ package com.careercompass.coding;
 
 import com.careercompass.coding.dto.CodingExecutionResponse;
 import com.careercompass.coding.dto.CodingSessionResponse;
+import com.careercompass.coding.dto.CodingStatusResponse;
 import com.careercompass.coding.dto.RunCodeRequest;
 import com.careercompass.security.CustomUserDetails;
 import jakarta.validation.Valid;
@@ -9,6 +10,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -21,6 +23,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class CodingController {
 
     private final CodingService codingService;
+
+    @GetMapping("/status")
+    public ResponseEntity<CodingStatusResponse> getCodingStatus(@AuthenticationPrincipal CustomUserDetails principal) {
+        return ResponseEntity.ok(codingService.getCodingStatus(principal.getUserId()));
+    }
 
     @PostMapping("/start")
     public ResponseEntity<CodingSessionResponse> startOrResumeCoding(

@@ -124,7 +124,7 @@ public class RoadmapService {
                 .findFirstByUser_UserIdOrderByStartedAtDesc(userId)
                 .orElse(null);
 
-        if (latest == null || latest.getStatus() == AssessmentStatus.IN_PROGRESS) {
+        if (!isAssessmentFullyCompleted(latest)) {
             return RoadmapResponse.empty(careerName);
         }
 
@@ -145,8 +145,8 @@ public class RoadmapService {
                 .findFirstByUser_UserIdOrderByStartedAtDesc(userId)
                 .orElseThrow(() -> new IllegalArgumentException("Complete your Baseline Assessment first"));
 
-        if (latest.getStatus() == AssessmentStatus.IN_PROGRESS) {
-            throw new IllegalArgumentException("Finish your current assessment before generating a roadmap");
+        if (!isAssessmentFullyCompleted(latest)) {
+            throw new IllegalArgumentException("Complete both MCQ and Coding assessments before generating a roadmap");
         }
 
         Roadmap existingForAssessment = roadmapRepository
@@ -539,6 +539,14 @@ public class RoadmapService {
                 !allTopics.isEmpty() && allTopics.stream().allMatch(t -> t.getStatus() == RoadmapTopicStatus.COMPLETED);
         roadmap.setStatus(allTopicsDone ? RoadmapStatus.COMPLETED : RoadmapStatus.ACTIVE);
         return roadmapRepository.save(roadmap);
+    }
+
+    private boolean isAssessmentFullyCompleted(Assessment assessment) {
+        return assessment != null
+                && assessment.getStatus() != AssessmentStatus.IN_PROGRESS
+                && !assessmentQuestionRepository
+                        .findCodingQuestionsByAssessmentId(assessment.getAssessmentId())
+                        .isEmpty();
     }
 
     private String getCareerName(UUID userId) {

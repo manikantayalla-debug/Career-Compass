@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
 import com.careercompass.assessment.Assessment;
+import com.careercompass.assessment.AssessmentQuestion;
+import com.careercompass.assessment.AssessmentQuestionRepository;
 import com.careercompass.assessment.AssessmentRepository;
 import com.careercompass.assessment.AssessmentStatus;
 import com.careercompass.assessment.AssessmentType;
@@ -49,6 +51,9 @@ class ProgressServiceTest {
     private AssessmentRepository assessmentRepository;
 
     @Mock
+    private AssessmentQuestionRepository assessmentQuestionRepository;
+
+    @Mock
     private ReadinessResultRepository readinessResultRepository;
 
     @Mock
@@ -75,6 +80,7 @@ class ProgressServiceTest {
     void setUp() {
         service = new ProgressService(
                 assessmentRepository,
+                assessmentQuestionRepository,
                 readinessResultRepository,
                 skillGapRepository,
                 roadmapRepository,
@@ -124,6 +130,9 @@ class ProgressServiceTest {
                 .thenReturn(Optional.of(
                         UserCareerProfile.builder().user(user).career(career).build()));
         when(assessmentRepository.findByUser_UserIdOrderByStartedAtAsc(userId)).thenReturn(List.of(baseline));
+        when(assessmentQuestionRepository.findCodingQuestionsByAssessmentId(baseline.getAssessmentId()))
+                .thenReturn(List.of(
+                        AssessmentQuestion.builder().codingQuestionId(1L).build()));
         when(roadmapRepository.findFirstByUser_UserIdAndStatusOrderByCreatedAtDesc(userId, RoadmapStatus.ACTIVE))
                 .thenReturn(Optional.of(roadmap));
         when(roadmapTopicRepository.findByRoadmapIdWithHierarchy(roadmapId)).thenReturn(List.of(topic));
@@ -176,6 +185,12 @@ class ProgressServiceTest {
                 .thenReturn(Optional.of(
                         UserCareerProfile.builder().user(user).career(career).build()));
         when(assessmentRepository.findByUser_UserIdOrderByStartedAtAsc(userId)).thenReturn(List.of(base, re));
+        when(assessmentQuestionRepository.findCodingQuestionsByAssessmentId(baseId))
+                .thenReturn(List.of(
+                        AssessmentQuestion.builder().codingQuestionId(1L).build()));
+        when(assessmentQuestionRepository.findCodingQuestionsByAssessmentId(reId))
+                .thenReturn(List.of(
+                        AssessmentQuestion.builder().codingQuestionId(2L).build()));
         when(readinessResultRepository.findByAssessment_AssessmentId(baseId))
                 .thenReturn(Optional.of(ReadinessResult.builder()
                         .readinessScore(new BigDecimal("50.00"))
