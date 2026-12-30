@@ -14,7 +14,8 @@ public interface RoadmapAiClient {
     List<GeneratedPracticeMcq> generatePracticeMcqs(
             String topicName, String technologyName, String taskFocus, int count);
 
-    Optional<GeneratedPracticeCoding> generatePracticeCoding(String topicName, String technologyName, String taskFocus);
+    Optional<GeneratedPracticeCoding> generatePracticeCoding(
+            String topicName, String technologyName, String taskFocus, List<String> excludedTitles);
 
     record AiGenerationResult(String modelUsed, RoadmapAiPlan plan, Map<String, Object> rawPayload) {}
 

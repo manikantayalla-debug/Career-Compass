@@ -224,28 +224,31 @@ public class GeminiRoadmapAiClient implements RoadmapAiClient {
 
     @Override
     public Optional<GeneratedPracticeCoding> generatePracticeCoding(
-            String topicName, String technologyName, String taskFocus) {
+            String topicName, String technologyName, String taskFocus, List<String> excludedTitles) {
         if (apiKey.isBlank()) {
             return Optional.empty();
         }
         try {
             log.info("Calling Gemini API ({}) for practice coding (topic={})", model, topicName);
+            String excluded =
+                    (excludedTitles == null || excludedTitles.isEmpty()) ? "None" : String.join(", ", excludedTitles);
             String prompt =
                     """
-                    Create 1 practical, self-contained STDIN/STDOUT coding practice problem for a software engineering student.
+                    Create 1 practical, self-contained STDIN/STDOUT stepping-stone coding practice problem for a software engineering student.
                     Technology: %s
                     Topic: %s
                     Focus: %s
+                    Do NOT repeat or copy any of these previously failed problems: %s
 
                     RULES:
-                    1. Difficulty should be EASY or MEDIUM.
+                    1. Difficulty should be EASY or MEDIUM and teach the prerequisite building-block skill described in Focus.
                     2. Input must be read from standard input (stdin) and output printed to standard output (stdout).
                     3. Provide starterCode for python, javascript (Node.js using fs.readFileSync(0,'utf8')), and java (public class Main with Scanner).
                     4. Provide a complete, bug-free referenceSolutionPython that reads stdin and prints the exact expectedOutput.
                     5. Provide exactly 3 sampleTestCases and 3 hiddenTestCases (edge cases like empty/min/max/duplicates).
                     6. Every expectedOutput MUST match what referenceSolutionPython prints to stdout for that inputData.
                     """
-                            .formatted(technologyName, topicName, taskFocus != null ? taskFocus : topicName);
+                            .formatted(technologyName, topicName, taskFocus != null ? taskFocus : topicName, excluded);
 
             Map<String, Object> requestBody = Map.of(
                     "contents",
@@ -362,10 +365,18 @@ public class GeminiRoadmapAiClient implements RoadmapAiClient {
                 1. Order topics from most urgent to least urgent: WEAK topics first (priority HIGH), then UNASSESSED or AVERAGE topics (priority MEDIUM), then STRONG topics if any review is useful (priority LOW).
                 2. Every topicId MUST come strictly from input.topicSignals.
                 3. For each topic, generate 2 to 4 concrete tasks using ONLY taskType values: READING_RESOURCE, MCQ_PRACTICE, CODING_CHALLENGE.
-                4. When taskType is CODING_CHALLENGE, set codingId to a matching id from input.availableCodingProblems for that topicId (or omit/null if none exists in input.availableCodingProblems).
+                4. When taskType is CODING_CHALLENGE:
+                   - NEVER re-assign or repeat any problem from input.codingFailures (do NOT create "Fix <failed problem>" tasks and do NOT use a failed codingId).
+                   - Instead, create 2 progressive stepping-stone CODING_CHALLENGE tasks per weak/failed coding topic: (a) a Foundational Warm-Up teaching the missing prerequisite sub-skill, and (b) a Pattern Transfer problem using the same technique on a fresh problem.
+                   - Set codingId to a DIFFERENT unseen problem from input.availableCodingProblems if one matches, or set codingId to null so the practice IDE generates a fresh stepping-stone problem.
                 5. When taskType is READING_RESOURCE, set resourceUrl to a matching url from input.availableResources for that topicId if present (or null if none exists).
-                6. Address specific coding failure causes (e.g., WRONG_ANSWER -> algorithm/edge cases, TIME_LIMIT_EXCEEDED -> complexity optimization, COMPILATION_ERROR/RUNTIME_ERROR -> syntax/debugging) and missed MCQ concepts in task titles and descriptions.
-                7. Write a concise, encouraging 2-3 sentence summary explaining the student's top priorities.
+                6. Address each coding failure's failureCategory, language, stderrSummary, and codeSnippet in task titles and descriptions:
+                   - UNATTEMPTED: guided concept walkthrough + simpler warm-up coding challenge before pattern transfer.
+                   - SYNTAX_OR_COMPILE / RUNTIME_CRASH: language syntax, I/O parsing, and null/bounds safety in the student's language.
+                   - LOGIC_ZERO_PASS: step-by-step algorithm breakdown and foundational problem-solving drills.
+                   - EDGE_CASES_PARTIAL: boundary testing (empty inputs, duplicates, negative/max bounds).
+                   - TIME_COMPLEXITY: Big-O optimization and data structures (e.g., HashMap, Two Pointers, Sliding Window) to eliminate Time Limit Exceeded.
+                7. Also address missed MCQ concepts and write an encouraging 2-3 sentence summary explaining the student's top priorities.
 
                 STUDENT ASSESSMENT DATA:
                 %s
