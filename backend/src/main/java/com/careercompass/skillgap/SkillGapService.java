@@ -185,7 +185,7 @@ public class SkillGapService {
                 .findFirstByUser_UserIdOrderByStartedAtDesc(userId)
                 .orElse(null);
 
-        if (latest == null || latest.getStatus() == AssessmentStatus.IN_PROGRESS) {
+        if (!isAssessmentFullyCompleted(latest)) {
             return SkillGapSummaryResponse.empty(careerName);
         }
 
@@ -265,9 +265,9 @@ public class SkillGapService {
                     List.of());
         }
 
-        SkillGapSummaryResponse gapSummary = latest.getStatus() != AssessmentStatus.IN_PROGRESS
-                ? getSkillGapSummary(userId)
-                : SkillGapSummaryResponse.empty(careerName);
+        boolean fullyCompleted = isAssessmentFullyCompleted(latest);
+        SkillGapSummaryResponse gapSummary =
+                fullyCompleted ? getSkillGapSummary(userId) : SkillGapSummaryResponse.empty(careerName);
 
         List<SkillGapItemDto> topGaps = gapSummary.gaps().stream()
                 .filter(g -> g.performanceLevel() != PerformanceLevel.STRONG)
@@ -280,7 +280,7 @@ public class SkillGapService {
                 careerName,
                 selectedTechnologies,
                 true,
-                latest.getStatus(),
+                fullyCompleted ? latest.getStatus() : AssessmentStatus.IN_PROGRESS,
                 latest.getMcqScore(),
                 latest.getCodingScore(),
                 latest.getTotalScore(),
@@ -288,6 +288,14 @@ public class SkillGapService {
                 gapSummary.readinessStatus(),
                 gapSummary.weakCount() + gapSummary.averageCount(),
                 topGaps);
+    }
+
+    private boolean isAssessmentFullyCompleted(Assessment assessment) {
+        return assessment != null
+                && assessment.getStatus() != AssessmentStatus.IN_PROGRESS
+                && !assessmentQuestionRepository
+                        .findCodingQuestionsByAssessmentId(assessment.getAssessmentId())
+                        .isEmpty();
     }
 
     private SkillGapItemDto toDto(SkillGap sg) {

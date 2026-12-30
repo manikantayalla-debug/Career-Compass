@@ -1,6 +1,7 @@
 package com.careercompass.progress;
 
 import com.careercompass.assessment.Assessment;
+import com.careercompass.assessment.AssessmentQuestionRepository;
 import com.careercompass.assessment.AssessmentRepository;
 import com.careercompass.assessment.AssessmentStatus;
 import com.careercompass.assessment.AssessmentType;
@@ -40,6 +41,7 @@ public class ProgressService {
     private static final BigDecimal TARGET_READINESS = new BigDecimal("85.00");
 
     private final AssessmentRepository assessmentRepository;
+    private final AssessmentQuestionRepository assessmentQuestionRepository;
     private final ReadinessResultRepository readinessResultRepository;
     private final SkillGapRepository skillGapRepository;
     private final RoadmapRepository roadmapRepository;
@@ -57,8 +59,7 @@ public class ProgressService {
 
         List<Assessment> allAssessments = assessmentRepository.findByUser_UserIdOrderByStartedAtAsc(userId);
         Assessment baseline = allAssessments.stream()
-                .filter(a -> a.getAssessmentType() == AssessmentType.BASELINE
-                        && a.getStatus() != AssessmentStatus.IN_PROGRESS)
+                .filter(a -> a.getAssessmentType() == AssessmentType.BASELINE && isAssessmentFullyCompleted(a))
                 .findFirst()
                 .orElse(null);
 
@@ -67,8 +68,7 @@ public class ProgressService {
                 baseline != null && baseline.getTotalScore() != null ? baseline.getTotalScore() : BigDecimal.ZERO;
 
         List<Assessment> completedReassessments = allAssessments.stream()
-                .filter(a -> a.getAssessmentType() == AssessmentType.REASSESSMENT
-                        && a.getStatus() != AssessmentStatus.IN_PROGRESS)
+                .filter(a -> a.getAssessmentType() == AssessmentType.REASSESSMENT && isAssessmentFullyCompleted(a))
                 .toList();
         BigDecimal latestReassessmentScore = completedReassessments.isEmpty()
                 ? null
@@ -135,9 +135,8 @@ public class ProgressService {
                 .orElse("Not selected");
 
         List<Assessment> all = assessmentRepository.findByUser_UserIdOrderByStartedAtAsc(userId);
-        List<Assessment> completed = all.stream()
-                .filter(a -> a.getStatus() != AssessmentStatus.IN_PROGRESS)
-                .toList();
+        List<Assessment> completed =
+                all.stream().filter(this::isAssessmentFullyCompleted).toList();
 
         List<AssessmentAttemptDto> attempts = new ArrayList<>(completed.size());
         for (Assessment a : completed) {
@@ -239,6 +238,14 @@ public class ProgressService {
                 roadmapStats.completionPercentage(),
                 attempts,
                 topicProgress);
+    }
+
+    private boolean isAssessmentFullyCompleted(Assessment assessment) {
+        return assessment != null
+                && assessment.getStatus() != AssessmentStatus.IN_PROGRESS
+                && !assessmentQuestionRepository
+                        .findCodingQuestionsByAssessmentId(assessment.getAssessmentId())
+                        .isEmpty();
     }
 
     private RoadmapStats computeRoadmapStats(UUID userId) {
