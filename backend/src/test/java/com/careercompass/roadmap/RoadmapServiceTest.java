@@ -7,6 +7,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 import com.careercompass.assessment.Assessment;
+import com.careercompass.assessment.AssessmentQuestion;
+import com.careercompass.assessment.AssessmentQuestionRepository;
 import com.careercompass.assessment.AssessmentRepository;
 import com.careercompass.assessment.AssessmentStatus;
 import com.careercompass.assessment.McqQuestionRepository;
@@ -72,6 +74,9 @@ class RoadmapServiceTest {
     private AssessmentRepository assessmentRepository;
 
     @Mock
+    private AssessmentQuestionRepository assessmentQuestionRepository;
+
+    @Mock
     private McqQuestionRepository mcqQuestionRepository;
 
     @Mock
@@ -115,6 +120,7 @@ class RoadmapServiceTest {
                 readinessResultRepository,
                 skillGapService,
                 assessmentRepository,
+                assessmentQuestionRepository,
                 mcqQuestionRepository,
                 mcqResponseRepository,
                 codingSubmissionRepository,
@@ -226,6 +232,121 @@ class RoadmapServiceTest {
         assertTrue(response.hasRoadmap());
         assertEquals(RoadmapService.FALLBACK_MODEL, response.aiModelUsed());
         assertEquals("Full-Stack Developer", response.careerName());
+    }
+
+    @Test
+    void buildsSteppingStoneTasksAndExcludesFailedProblemId() {
+        UUID userId = UUID.randomUUID();
+        UUID assessmentId = UUID.randomUUID();
+        User user =
+                User.builder().userId(userId).fullName("Alex").email("a@b.com").build();
+        Career career = Career.builder().careerId(1L).careerName("Backend").build();
+        Technology tech = Technology.builder()
+                .technologyId(10L)
+                .career(career)
+                .technologyName("Java")
+                .build();
+        Skill skill = Skill.builder()
+                .skillId(100L)
+                .technology(tech)
+                .skillName("DSA")
+                .weightage(2)
+                .build();
+        Topic topic = Topic.builder()
+                .topicId(1000L)
+                .skill(skill)
+                .topicName("Hash Tables")
+                .build();
+
+        com.careercompass.coding.CodingQuestion failedProblem = com.careercompass.coding.CodingQuestion.builder()
+                .codingId(501L)
+                .topic(topic)
+                .title("Two Sum")
+                .difficulty(com.careercompass.assessment.Difficulty.EASY)
+                .build();
+
+        Assessment assessment = Assessment.builder()
+                .assessmentId(assessmentId)
+                .user(user)
+                .career(career)
+                .status(AssessmentStatus.SUBMITTED)
+                .build();
+
+        SkillGap gap = SkillGap.builder()
+                .gapId(1L)
+                .user(user)
+                .assessment(assessment)
+                .skill(skill)
+                .topic(topic)
+                .performancePercentage(new BigDecimal("30.00"))
+                .performanceLevel(PerformanceLevel.WEAK)
+                .build();
+
+        com.careercompass.coding.CodingSubmission tleSub = com.careercompass.coding.CodingSubmission.builder()
+                .submissionId(1L)
+                .assessment(assessment)
+                .codingQuestion(failedProblem)
+                .submittedCode("for(int i=0;i<n;i++) for(int j=0;j<n;j++){}")
+                .language("java")
+                .testCasesPassed(2)
+                .totalTestCases(5)
+                .executionStatus("TIME_LIMIT_EXCEEDED")
+                .build();
+
+        when(userCareerProfileRepository.findByUser_UserIdAndPrimaryTrue(userId))
+                .thenReturn(Optional.of(
+                        UserCareerProfile.builder().user(user).career(career).build()));
+        when(roadmapRepository.findFirstByUser_UserIdAndStatusOrderByCreatedAtDesc(userId, RoadmapStatus.ACTIVE))
+                .thenReturn(Optional.empty());
+        when(roadmapRepository.findFirstByUser_UserIdAndStatusOrderByCreatedAtDesc(userId, RoadmapStatus.COMPLETED))
+                .thenReturn(Optional.empty());
+        when(assessmentRepository.findFirstByUser_UserIdOrderByStartedAtDesc(userId))
+                .thenReturn(Optional.of(assessment));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(skillGapRepository.findByAssessmentIdWithDetails(assessmentId)).thenReturn(List.of(gap));
+        when(userTargetTechnologyRepository.findByUserIdWithTechnology(userId)).thenReturn(List.of());
+        when(codingQuestionRepository.findAllActive()).thenReturn(List.of(failedProblem));
+        when(learningResourceRepository.findByTopicIdsWithTopics(List.of(1000L)))
+                .thenReturn(List.of());
+        when(mcqResponseRepository.findByAssessment_AssessmentId(assessmentId)).thenReturn(List.of());
+        when(codingSubmissionRepository.findByAssessment_AssessmentIdOrderBySubmissionIdDesc(assessmentId))
+                .thenReturn(List.of(tleSub));
+        when(assessmentQuestionRepository.findCodingQuestionsByAssessmentId(assessmentId))
+                .thenReturn(List.of(
+                        AssessmentQuestion.builder().codingQuestionId(501L).build()));
+        when(readinessResultRepository.findByAssessment_AssessmentId(assessmentId))
+                .thenReturn(Optional.empty());
+        when(roadmapAiClient.generateRoadmap(any())).thenReturn(Optional.empty());
+
+        UUID roadmapId = UUID.randomUUID();
+        when(roadmapRepository.save(any(Roadmap.class))).thenAnswer(inv -> {
+            Roadmap r = inv.getArgument(0);
+            r.setRoadmapId(roadmapId);
+            return r;
+        });
+        when(roadmapTopicRepository.save(any(RoadmapTopic.class))).thenAnswer(inv -> {
+            RoadmapTopic rt = inv.getArgument(0);
+            rt.setRoadmapTopicId(55L);
+            return rt;
+        });
+
+        List<RoadmapTask> savedTasks = new java.util.ArrayList<>();
+        when(roadmapTaskRepository.save(any(RoadmapTask.class))).thenAnswer(inv -> {
+            RoadmapTask t = inv.getArgument(0);
+            savedTasks.add(t);
+            return t;
+        });
+        when(roadmapTopicRepository.findByRoadmapIdWithHierarchy(roadmapId)).thenReturn(List.of());
+
+        service.getActiveRoadmap(userId);
+
+        List<RoadmapTask> codingTasks = savedTasks.stream()
+                .filter(t -> t.getTaskType() == RoadmapTaskType.CODING_CHALLENGE)
+                .toList();
+        assertEquals(2, codingTasks.size());
+        assertTrue(codingTasks.stream().noneMatch(t -> t.getCodingQuestion() != null));
+        assertTrue(codingTasks.get(0).getTitle().contains("Warm-up"));
+        assertTrue(codingTasks.get(1).getTitle().contains("Optimal Complexity"));
     }
 
     @Test
