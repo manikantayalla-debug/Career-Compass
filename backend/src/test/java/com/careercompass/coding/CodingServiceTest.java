@@ -13,6 +13,7 @@ import com.careercompass.assessment.Assessment;
 import com.careercompass.assessment.AssessmentQuestion;
 import com.careercompass.assessment.AssessmentQuestionRepository;
 import com.careercompass.assessment.AssessmentRepository;
+import com.careercompass.assessment.AssessmentStatus;
 import com.careercompass.assessment.Difficulty;
 import com.careercompass.career.Career;
 import com.careercompass.career.Skill;
@@ -108,8 +109,11 @@ class CodingServiceTest {
                 .careerId(1L)
                 .careerName("Full Stack Web Developer")
                 .build();
-        Assessment assessment =
-                Assessment.builder().assessmentId(assessmentId).career(career).build();
+        Assessment assessment = Assessment.builder()
+                .assessmentId(assessmentId)
+                .career(career)
+                .status(AssessmentStatus.SUBMITTED)
+                .build();
         CodingQuestion q = sampleProblem(1L);
 
         when(assessmentRepository.findFirstByUser_UserIdOrderByStartedAtDesc(userId))

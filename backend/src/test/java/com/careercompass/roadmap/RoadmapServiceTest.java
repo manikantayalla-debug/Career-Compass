@@ -201,6 +201,9 @@ class RoadmapServiceTest {
                 .thenReturn(Optional.empty());
         when(assessmentRepository.findFirstByUser_UserIdOrderByStartedAtDesc(userId))
                 .thenReturn(Optional.of(assessment));
+        when(assessmentQuestionRepository.findCodingQuestionsByAssessmentId(assessmentId))
+                .thenReturn(List.of(
+                        AssessmentQuestion.builder().codingQuestionId(1L).build()));
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
         when(skillGapRepository.findByAssessmentIdWithDetails(assessmentId)).thenReturn(List.of(gap));
         when(userTargetTechnologyRepository.findByUserIdWithTechnology(userId)).thenReturn(List.of());
@@ -302,6 +305,9 @@ class RoadmapServiceTest {
                 .thenReturn(Optional.empty());
         when(assessmentRepository.findFirstByUser_UserIdOrderByStartedAtDesc(userId))
                 .thenReturn(Optional.of(assessment));
+        when(assessmentQuestionRepository.findCodingQuestionsByAssessmentId(assessmentId))
+                .thenReturn(List.of(
+                        AssessmentQuestion.builder().codingQuestionId(1L).build()));
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
         when(skillGapRepository.findByAssessmentIdWithDetails(assessmentId)).thenReturn(List.of(gap));
         when(userTargetTechnologyRepository.findByUserIdWithTechnology(userId)).thenReturn(List.of());
