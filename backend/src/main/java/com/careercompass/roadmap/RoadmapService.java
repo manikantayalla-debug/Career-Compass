@@ -1,6 +1,8 @@
 package com.careercompass.roadmap;
 
 import com.careercompass.assessment.Assessment;
+import com.careercompass.assessment.AssessmentQuestion;
+import com.careercompass.assessment.AssessmentQuestionRepository;
 import com.careercompass.assessment.AssessmentRepository;
 import com.careercompass.assessment.AssessmentStatus;
 import com.careercompass.assessment.Difficulty;
@@ -88,6 +90,7 @@ public class RoadmapService {
     private final ReadinessResultRepository readinessResultRepository;
     private final SkillGapService skillGapService;
     private final AssessmentRepository assessmentRepository;
+    private final AssessmentQuestionRepository assessmentQuestionRepository;
     private final McqQuestionRepository mcqQuestionRepository;
     private final McqResponseRepository mcqResponseRepository;
     private final CodingSubmissionRepository codingSubmissionRepository;
@@ -382,7 +385,22 @@ public class RoadmapService {
         Topic topic = task.getRoadmapTopic().getTopic();
         String techName = topic.getSkill().getTechnology().getTechnologyName();
 
-        List<CodingQuestion> pooledCoding = codingQuestionRepository.findPracticePoolByTopicId(topic.getTopicId());
+        UUID assessmentId = task.getRoadmapTopic().getRoadmap().getAssessment().getAssessmentId();
+        Set<Long> assessmentCodingIds = new HashSet<>();
+        List<String> excludedTitles = new ArrayList<>();
+        for (AssessmentQuestion aq : assessmentQuestionRepository.findCodingQuestionsByAssessmentId(assessmentId)) {
+            if (aq.getCodingQuestionId() != null) {
+                assessmentCodingIds.add(aq.getCodingQuestionId());
+            }
+        }
+        if (!assessmentCodingIds.isEmpty()) {
+            codingQuestionRepository.findAllById(assessmentCodingIds).forEach(cq -> excludedTitles.add(cq.getTitle()));
+        }
+
+        List<CodingQuestion> pooledCoding =
+                codingQuestionRepository.findPracticePoolByTopicId(topic.getTopicId()).stream()
+                        .filter(cq -> !assessmentCodingIds.contains(cq.getCodingId()))
+                        .toList();
         if (!pooledCoding.isEmpty()) {
             CodingQuestion reused = pooledCoding.get(0);
             task.setCodingQuestion(reused);
@@ -390,8 +408,9 @@ public class RoadmapService {
             return codingService.getPracticeProblem(reused.getCodingId());
         }
 
+        String focus = task.getTitle() + (task.getDescription() != null ? " — " + task.getDescription() : "");
         GeneratedPracticeCoding aiCoding = roadmapAiClient
-                .generatePracticeCoding(topic.getTopicName(), techName, task.getDescription())
+                .generatePracticeCoding(topic.getTopicName(), techName, focus, excludedTitles)
                 .orElse(null);
 
         if (aiCoding != null) {
@@ -631,24 +650,64 @@ public class RoadmapService {
         }
 
         List<CodingFailureSignal> codingFailures = new ArrayList<>();
-        Set<Long> seenCodingFailureIds = new HashSet<>();
+        Set<Long> seenCodingIds = new HashSet<>();
+        Set<Long> failedCodingIds = new HashSet<>();
         for (CodingSubmission sub :
                 codingSubmissionRepository.findByAssessment_AssessmentIdOrderBySubmissionIdDesc(assessmentId)) {
             Long cId = sub.getCodingQuestion().getCodingId();
-            if (seenCodingFailureIds.add(cId) && sub.getTestCasesPassed() < sub.getTotalTestCases()) {
+            if (seenCodingIds.add(cId) && sub.getTestCasesPassed() < sub.getTotalTestCases()) {
+                failedCodingIds.add(cId);
                 String stderr = sub.getStderr();
                 String stderrSummary =
                         stderr == null ? "" : (stderr.length() > 160 ? stderr.substring(0, 160) + "..." : stderr);
+                String code = sub.getSubmittedCode();
+                String codeSnippet = code == null ? "" : (code.length() > 350 ? code.substring(0, 350) + "..." : code);
+                String category = classifyCodingFailure(
+                        sub.getExecutionStatus(), sub.getTestCasesPassed(), sub.getTotalTestCases());
                 codingFailures.add(new CodingFailureSignal(
                         cId,
                         sub.getCodingQuestion().getTitle(),
                         sub.getCodingQuestion().getTopic().getTopicId(),
                         sub.getCodingQuestion().getDifficulty().name(),
+                        sub.getLanguage(),
                         sub.getExecutionStatus(),
+                        category,
                         sub.getTestCasesPassed(),
                         sub.getTotalTestCases(),
-                        stderrSummary));
+                        stderrSummary,
+                        codeSnippet));
             }
+        }
+
+        for (AssessmentQuestion aq : assessmentQuestionRepository.findCodingQuestionsByAssessmentId(assessmentId)) {
+            Long cId = aq.getCodingQuestionId();
+            if (cId != null && seenCodingIds.add(cId)) {
+                failedCodingIds.add(cId);
+                CodingQuestion cq = codingById.get(cId);
+                if (cq == null) {
+                    cq = codingQuestionRepository.findById(cId).orElse(null);
+                }
+                if (cq != null) {
+                    codingFailures.add(new CodingFailureSignal(
+                            cId,
+                            cq.getTitle(),
+                            cq.getTopic().getTopicId(),
+                            cq.getDifficulty().name(),
+                            "unknown",
+                            "UNATTEMPTED",
+                            "UNATTEMPTED",
+                            0,
+                            0,
+                            "No submission recorded for this assigned problem.",
+                            ""));
+                }
+            }
+        }
+
+        if (!failedCodingIds.isEmpty()) {
+            failedCodingIds.forEach(codingById::remove);
+            codingByTopicId.values().forEach(list -> list.removeIf(cq -> failedCodingIds.contains(cq.getCodingId())));
+            availableCoding.removeIf(ac -> failedCodingIds.contains(ac.codingId()));
         }
 
         ReadinessResult readiness = readinessResultRepository
@@ -798,15 +857,8 @@ public class RoadmapService {
 
             CodingFailureSignal cf = failureByTopic.get(sig.topicId());
             if (cf != null) {
-                tasks.add(new TaskPlan(
-                        RoadmapTaskType.CODING_CHALLENGE.name(),
-                        "Fix " + cf.title() + " (" + cf.executionStatus() + ")",
-                        "Revisit this problem: passed " + cf.testCasesPassed() + "/" + cf.totalTestCases()
-                                + " test cases (" + cf.executionStatus() + "). Focus on edge cases and complexity.",
-                        80,
-                        0,
-                        cf.codingId(),
-                        null));
+                tasks.addAll(buildSteppingStoneTasks(
+                        sig.topicName(), cf, codingByTopicId.getOrDefault(sig.topicId(), List.of())));
             }
             topicPlans.add(new TopicPlan(sig.topicId(), seq++, priority, tasks));
         }
@@ -923,6 +975,87 @@ public class RoadmapService {
                 completedTasks,
                 pct,
                 topicDtos);
+    }
+
+    private List<TaskPlan> buildSteppingStoneTasks(
+            String topicName, CodingFailureSignal cf, List<CodingQuestion> unseenTopicProblems) {
+        Long altCodingId = unseenTopicProblems.isEmpty()
+                ? null
+                : unseenTopicProblems.get(0).getCodingId();
+        String warmUpTitle;
+        String warmUpDesc;
+        String transferTitle;
+        String transferDesc;
+
+        switch (cf.failureCategory()) {
+            case "UNATTEMPTED" -> {
+                warmUpTitle = "Warm-up: Core " + topicName + " Input/Output & Logic";
+                warmUpDesc = "Build confidence with a simpler " + topicName
+                        + " problem: practice reading stdin, breaking the logic into small helper steps, and printing clean output.";
+                transferTitle = "Pattern Builder: Guided " + topicName + " Challenge";
+                transferDesc = "Apply the " + topicName
+                        + " pattern to a fresh problem at a comfortable pace before your next reassessment.";
+            }
+            case "SYNTAX_OR_COMPILE", "RUNTIME_CRASH" -> {
+                warmUpTitle = "Warm-up: " + cf.language() + " Syntax & Bounds Drill (" + topicName + ")";
+                warmUpDesc = "Your assessment attempt hit " + cf.executionStatus() + ". Practice clean " + cf.language()
+                        + " I/O parsing, return types, and null/index bounds on a short problem.";
+                transferTitle = "Pattern Builder: Error-Free " + topicName + " Implementation";
+                transferDesc = "Implement a fresh " + topicName + " challenge in " + cf.language()
+                        + " and verify edge inputs pass without runtime crashes.";
+            }
+            case "TIME_COMPLEXITY" -> {
+                warmUpTitle = "Warm-up: O(n) Data Structure Lookup (" + topicName + ")";
+                warmUpDesc = "Passed " + cf.testCasesPassed() + "/" + cf.totalTestCases()
+                        + " cases before Time Limit Exceeded. Practice replacing nested loops with HashMap/Set lookups on a focused warm-up.";
+                transferTitle = "Pattern Builder: Optimal Complexity " + topicName + " Problem";
+                transferDesc = "Solve a fresh " + topicName
+                        + " problem in O(n) or O(n log n) using HashMap, Two Pointers, or Sorting.";
+            }
+            case "EDGE_CASES_PARTIAL" -> {
+                warmUpTitle = "Warm-up: Boundary & Edge-Case Drill (" + topicName + ")";
+                warmUpDesc = "Your core logic passed " + cf.testCasesPassed() + "/" + cf.totalTestCases()
+                        + " cases. Practice handling empty inputs, duplicates, negative values, and max bounds.";
+                transferTitle = "Pattern Builder: Edge-Safe " + topicName + " Challenge";
+                transferDesc =
+                        "Solve a fresh " + topicName + " problem and test your solution against tricky corner cases.";
+            }
+            default -> {
+                warmUpTitle = "Warm-up: Step-by-Step " + topicName + " Fundamentals";
+                warmUpDesc = "Trace small sample inputs by hand and solve an introductory " + topicName
+                        + " problem to solidify the core algorithm.";
+                transferTitle = "Pattern Builder: Applied " + topicName + " Challenge";
+                transferDesc =
+                        "Transfer the " + topicName + " technique to a brand-new problem with multiple test cases.";
+            }
+        }
+
+        return List.of(
+                new TaskPlan(RoadmapTaskType.CODING_CHALLENGE.name(), warmUpTitle, warmUpDesc, 75, 0, null, null),
+                new TaskPlan(
+                        RoadmapTaskType.CODING_CHALLENGE.name(),
+                        transferTitle,
+                        transferDesc,
+                        80,
+                        0,
+                        altCodingId,
+                        null));
+    }
+
+    private String classifyCodingFailure(String status, int passed, int total) {
+        if ("COMPILE_ERROR".equals(status) || "COMPILATION_ERROR".equals(status)) {
+            return "SYNTAX_OR_COMPILE";
+        }
+        if ("RUNTIME_ERROR".equals(status)) {
+            return "RUNTIME_CRASH";
+        }
+        if ("TIME_LIMIT_EXCEEDED".equals(status)) {
+            return "TIME_COMPLEXITY";
+        }
+        if (passed > 0 && passed < total) {
+            return "EDGE_CASES_PARTIAL";
+        }
+        return "LOGIC_ZERO_PASS";
     }
 
     private int priorityRank(String level) {

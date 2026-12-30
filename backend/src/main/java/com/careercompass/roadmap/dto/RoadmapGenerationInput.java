@@ -27,10 +27,13 @@ public record RoadmapGenerationInput(
             String title,
             Long topicId,
             String difficulty,
+            String language,
             String executionStatus,
+            String failureCategory,
             int testCasesPassed,
             int totalTestCases,
-            String stderrSummary) {}
+            String stderrSummary,
+            String codeSnippet) {}
 
     public record McqFailureSignal(Long topicId, String topicName, String questionSnippet) {}
 
