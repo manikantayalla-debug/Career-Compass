@@ -16,6 +16,7 @@ import com.careercompass.career.UserTargetTechnologyRepository;
 import com.careercompass.coding.dto.CodingExecutionResponse;
 import com.careercompass.coding.dto.CodingProblemDto;
 import com.careercompass.coding.dto.CodingSessionResponse;
+import com.careercompass.coding.dto.CodingStatusResponse;
 import com.careercompass.coding.dto.RunCodeRequest;
 import com.careercompass.coding.dto.SampleTestCaseDto;
 import com.careercompass.coding.dto.TestCaseRunResultDto;
@@ -64,6 +65,28 @@ public class CodingService {
     private final AssessmentSettingsService assessmentSettingsService;
     private final SkillGapService skillGapService;
 
+    @Transactional(readOnly = true)
+    public CodingStatusResponse getCodingStatus(UUID userId) {
+        Assessment latest = assessmentRepository
+                .findFirstByUser_UserIdOrderByStartedAtDesc(userId)
+                .orElse(null);
+        if (latest == null) {
+            return new CodingStatusResponse(false, false, false, BigDecimal.ZERO);
+        }
+        List<AssessmentQuestion> assignedCoding =
+                assessmentQuestionRepository.findCodingQuestionsByAssessmentId(latest.getAssessmentId());
+        boolean hasAssigned = !assignedCoding.isEmpty();
+        boolean inProgress = latest.getStatus() == AssessmentStatus.IN_PROGRESS;
+        boolean mcqCompleted = hasAssigned || !inProgress;
+        boolean codingCompleted = hasAssigned && !inProgress;
+        boolean codingInProgress = hasAssigned && inProgress;
+        return new CodingStatusResponse(
+                mcqCompleted,
+                codingCompleted,
+                codingInProgress,
+                latest.getCodingScore() != null ? latest.getCodingScore() : BigDecimal.ZERO);
+    }
+
     @CacheEvict(cacheNames = CacheConfig.DASHBOARD_CACHE, key = "#userId")
     @Transactional
     public CodingSessionResponse startOrResumeCoding(UUID userId) {
@@ -71,13 +94,20 @@ public class CodingService {
                 .findFirstByUser_UserIdOrderByStartedAtDesc(userId)
                 .orElseThrow(() -> new IllegalArgumentException("Please complete the Baseline MCQ Assessment first"));
 
+        List<AssessmentQuestion> existingAssigned =
+                assessmentQuestionRepository.findCodingQuestionsByAssessmentId(assessment.getAssessmentId());
+
+        if (existingAssigned.isEmpty() && assessment.getStatus() == AssessmentStatus.IN_PROGRESS) {
+            throw new IllegalArgumentException("Please complete the MCQ section before starting the Coding section.");
+        }
+        if (!existingAssigned.isEmpty() && assessment.getStatus() != AssessmentStatus.IN_PROGRESS) {
+            throw new IllegalStateException("You have already completed the coding assessment for this attempt.");
+        }
+
         if (assessment.getStatus() == AssessmentStatus.SUBMITTED) {
             assessment.setStatus(AssessmentStatus.IN_PROGRESS);
             assessmentRepository.save(assessment);
         }
-
-        List<AssessmentQuestion> existingAssigned =
-                assessmentQuestionRepository.findCodingQuestionsByAssessmentId(assessment.getAssessmentId());
 
         List<CodingQuestion> problems;
         if (!existingAssigned.isEmpty()) {

@@ -24,6 +24,8 @@ export default function CodingAssessment() {
   const navigate = useNavigate()
   const [wantsToStart, setWantsToStart] = useState(false)
   const [starting, setStarting] = useState(false)
+  const [codingStatus, setCodingStatus] = useState(null)
+  const [statusLoading, setStatusLoading] = useState(true)
   const [session, setSession] = useState(null)
   const [activeProblemIdx, setActiveProblemIdx] = useState(0)
   const [language, setLanguage] = useState('python')
@@ -55,6 +57,31 @@ export default function CodingAssessment() {
     const token = localStorage.getItem('cc_token')
     if (!token) {
       navigate('/login', { replace: true })
+      return
+    }
+    let cancelled = false
+    fetch('/api/coding/status', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(async (res) => {
+        if (res.status === 401) {
+          localStorage.removeItem('cc_token')
+          localStorage.removeItem('cc_user')
+          localStorage.removeItem('cc_onboarding_complete')
+          navigate('/login', { replace: true })
+          return null
+        }
+        return res.ok ? res.json() : null
+      })
+      .then((data) => {
+        if (!cancelled && data) setCodingStatus(data)
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setStatusLoading(false)
+      })
+    return () => {
+      cancelled = true
     }
   }, [navigate])
 
@@ -227,6 +254,106 @@ export default function CodingAssessment() {
   }
 
   if (!wantsToStart && !session) {
+    if (statusLoading) {
+      return (
+        <div className="assessment-shell">
+          <AssessmentTopbar />
+          <div className="assessment-body">
+            <div
+              className="cc-card"
+              style={{ padding: 32, maxWidth: 640, margin: '32px auto' }}
+            >
+              <p className="portal-subtitle">
+                Checking coding assessment status...
+              </p>
+            </div>
+          </div>
+        </div>
+      )
+    }
+
+    if (codingStatus?.codingCompleted) {
+      return (
+        <div className="assessment-shell">
+          <AssessmentTopbar />
+          <div className="assessment-body">
+            <div
+              className="cc-card"
+              style={{ padding: 32, maxWidth: 640, margin: '32px auto' }}
+            >
+              <StatusBadge tone="green">COMPLETED</StatusBadge>
+              <h1 className="portal-title" style={{ marginTop: 12 }}>
+                Coding Assessment Already Submitted
+              </h1>
+              <p className="portal-subtitle" style={{ marginTop: 8 }}>
+                You have already completed the coding section for your latest
+                assessment (Coding Score:{' '}
+                <strong>
+                  {Math.round(Number(codingStatus.codingScore ?? 0))}%
+                </strong>
+                ).
+              </p>
+              <div
+                style={{
+                  marginTop: 20,
+                  display: 'flex',
+                  gap: 12,
+                  flexWrap: 'wrap',
+                }}
+              >
+                <button
+                  type="button"
+                  className="cc-btn cc-btn--navy"
+                  onClick={() => navigate('/skill-gap')}
+                >
+                  View Skill Gap Analysis
+                </button>
+                <button
+                  type="button"
+                  className="cc-btn cc-btn--outline"
+                  onClick={() => navigate('/')}
+                >
+                  Back to Dashboard
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )
+    }
+
+    if (codingStatus && !codingStatus.mcqCompleted) {
+      return (
+        <div className="assessment-shell">
+          <AssessmentTopbar />
+          <div className="assessment-body">
+            <div
+              className="cc-card"
+              style={{ padding: 32, maxWidth: 640, margin: '32px auto' }}
+            >
+              <StatusBadge tone="grey">LOCKED</StatusBadge>
+              <h1 className="portal-title" style={{ marginTop: 12 }}>
+                Complete MCQ Section First
+              </h1>
+              <p className="portal-subtitle" style={{ marginTop: 8 }}>
+                Please finish your MCQ assessment before starting the Coding
+                section.
+              </p>
+              <div style={{ marginTop: 20 }}>
+                <button
+                  type="button"
+                  className="cc-btn cc-btn--navy"
+                  onClick={() => navigate('/assessment/mcq')}
+                >
+                  Go to MCQ Assessment
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )
+    }
+
     return (
       <div className="assessment-shell">
         <AssessmentTopbar />
