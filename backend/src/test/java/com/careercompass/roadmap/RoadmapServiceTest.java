@@ -430,4 +430,240 @@ class RoadmapServiceTest {
         assertEquals(RoadmapStatus.COMPLETED, response.status());
         assertEquals(100, response.completionPercentage());
     }
+
+    @Test
+    void filtersOutCodingChallengeTasksForNonCodingTopics() {
+        UUID userId = UUID.randomUUID();
+        UUID assessmentId = UUID.randomUUID();
+        User user =
+                User.builder().userId(userId).fullName("Alex").email("a@b.com").build();
+        Career career = Career.builder().careerId(1L).careerName("Java Backend").build();
+        Technology tech = Technology.builder()
+                .technologyId(10L)
+                .career(career)
+                .technologyName("Spring Boot")
+                .build();
+        Skill skill = Skill.builder()
+                .skillId(100L)
+                .technology(tech)
+                .skillName("Spring Core")
+                .weightage(2)
+                .build();
+        Topic beanTopic = Topic.builder()
+                .topicId(1000L)
+                .skill(skill)
+                .topicName("Bean Configuration")
+                .build();
+
+        Assessment assessment = Assessment.builder()
+                .assessmentId(assessmentId)
+                .user(user)
+                .career(career)
+                .status(AssessmentStatus.SUBMITTED)
+                .build();
+
+        SkillGap gap = SkillGap.builder()
+                .gapId(1L)
+                .user(user)
+                .assessment(assessment)
+                .skill(skill)
+                .topic(beanTopic)
+                .performancePercentage(new BigDecimal("40.00"))
+                .performanceLevel(PerformanceLevel.WEAK)
+                .build();
+
+        com.careercompass.roadmap.dto.RoadmapAiPlan aiPlan = new com.careercompass.roadmap.dto.RoadmapAiPlan(
+                "Review Spring Bean Configuration.",
+                List.of(new com.careercompass.roadmap.dto.RoadmapAiPlan.TopicPlan(
+                        1000L,
+                        1,
+                        "HIGH",
+                        List.of(
+                                new com.careercompass.roadmap.dto.RoadmapAiPlan.TaskPlan(
+                                        "READING_RESOURCE",
+                                        "Read Spring IoC Docs",
+                                        "Study bean scopes",
+                                        75,
+                                        0,
+                                        null,
+                                        null),
+                                new com.careercompass.roadmap.dto.RoadmapAiPlan.TaskPlan(
+                                        "CODING_CHALLENGE",
+                                        "Foundational Bean Configuration Warm-Up",
+                                        "Should be filtered out",
+                                        80,
+                                        0,
+                                        null,
+                                        null)))));
+
+        when(userCareerProfileRepository.findByUser_UserIdAndPrimaryTrue(userId))
+                .thenReturn(Optional.of(
+                        UserCareerProfile.builder().user(user).career(career).build()));
+        when(roadmapRepository.findFirstByUser_UserIdAndStatusOrderByCreatedAtDesc(userId, RoadmapStatus.ACTIVE))
+                .thenReturn(Optional.empty());
+        when(roadmapRepository.findFirstByUser_UserIdAndStatusOrderByCreatedAtDesc(userId, RoadmapStatus.COMPLETED))
+                .thenReturn(Optional.empty());
+        when(assessmentRepository.findFirstByUser_UserIdOrderByStartedAtDesc(userId))
+                .thenReturn(Optional.of(assessment));
+        when(assessmentQuestionRepository.findCodingQuestionsByAssessmentId(assessmentId))
+                .thenReturn(List.of(
+                        AssessmentQuestion.builder().codingQuestionId(1L).build()));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(skillGapRepository.findByAssessmentIdWithDetails(assessmentId)).thenReturn(List.of(gap));
+        when(userTargetTechnologyRepository.findByUserIdWithTechnology(userId)).thenReturn(List.of());
+        when(codingQuestionRepository.findAllActive()).thenReturn(List.of());
+        when(learningResourceRepository.findByTopicIdsWithTopics(List.of(1000L)))
+                .thenReturn(List.of());
+        when(mcqResponseRepository.findByAssessment_AssessmentId(assessmentId)).thenReturn(List.of());
+        when(codingSubmissionRepository.findByAssessment_AssessmentIdOrderBySubmissionIdDesc(assessmentId))
+                .thenReturn(List.of());
+        when(readinessResultRepository.findByAssessment_AssessmentId(assessmentId))
+                .thenReturn(Optional.empty());
+        when(roadmapAiClient.generateRoadmap(any()))
+                .thenReturn(Optional.of(new RoadmapAiClient.AiGenerationResult("gemini-test", aiPlan, Map.of())));
+
+        UUID roadmapId = UUID.randomUUID();
+        when(roadmapRepository.save(any(Roadmap.class))).thenAnswer(inv -> {
+            Roadmap r = inv.getArgument(0);
+            r.setRoadmapId(roadmapId);
+            return r;
+        });
+        when(roadmapTopicRepository.save(any(RoadmapTopic.class))).thenAnswer(inv -> {
+            RoadmapTopic rt = inv.getArgument(0);
+            rt.setRoadmapTopicId(55L);
+            return rt;
+        });
+        List<RoadmapTask> savedTasks = new java.util.ArrayList<>();
+        when(roadmapTaskRepository.save(any(RoadmapTask.class))).thenAnswer(inv -> {
+            RoadmapTask t = inv.getArgument(0);
+            savedTasks.add(t);
+            return t;
+        });
+        when(roadmapTopicRepository.findByRoadmapIdWithHierarchy(roadmapId)).thenReturn(List.of());
+
+        service.getActiveRoadmap(userId);
+
+        assertEquals(1, savedTasks.size());
+        assertEquals(RoadmapTaskType.READING_RESOURCE, savedTasks.get(0).getTaskType());
+    }
+
+    @Test
+    void getPracticeCodingProblem_verifiesWithPythonDriverAndMergesDriverKeys() {
+        UUID userId = UUID.randomUUID();
+        UUID assessmentId = UUID.randomUUID();
+        User user =
+                User.builder().userId(userId).fullName("Alex").email("a@b.com").build();
+        Career career = Career.builder().careerId(1L).careerName("Backend").build();
+        Technology tech = Technology.builder()
+                .technologyId(10L)
+                .career(career)
+                .technologyName("Python")
+                .build();
+        Skill skill =
+                Skill.builder().skillId(100L).technology(tech).skillName("DSA").build();
+        Topic topic = Topic.builder()
+                .topicId(1000L)
+                .skill(skill)
+                .topicName("Hash Tables")
+                .build();
+
+        Assessment assessment = Assessment.builder()
+                .assessmentId(assessmentId)
+                .user(user)
+                .career(career)
+                .build();
+        Roadmap roadmap = Roadmap.builder()
+                .roadmapId(UUID.randomUUID())
+                .user(user)
+                .assessment(assessment)
+                .build();
+        RoadmapTopic rTopic = RoadmapTopic.builder()
+                .roadmapTopicId(77L)
+                .roadmap(roadmap)
+                .topic(topic)
+                .build();
+        RoadmapTask task = RoadmapTask.builder()
+                .taskId(99L)
+                .roadmapTopic(rTopic)
+                .taskType(RoadmapTaskType.CODING_CHALLENGE)
+                .title("Hash Table Warm-Up: Frequency Counter")
+                .description("Count element frequencies")
+                .build();
+
+        RoadmapAiClient.GeneratedPracticeCoding aiCoding = new RoadmapAiClient.GeneratedPracticeCoding(
+                "Frequency Counter",
+                "EASY",
+                "Return the count of the most frequent integer.",
+                "Space-separated integers",
+                "Single integer",
+                "1 <= n <= 1000",
+                Map.of(
+                        "python", "def max_freq(nums: list[int]) -> int:\n    pass",
+                        "javascript", "function maxFreq(nums) {}",
+                        "java", "class Solution { public int maxFreq(int[] nums) { return 0; } }"),
+                Map.of(
+                        "python",
+                                "import sys\n{{USER_CODE}}\nprint(max_freq(list(map(int, sys.stdin.read().split()))))",
+                        "javascript", "const fs = require('fs');\n{{USER_CODE}}\nconsole.log(maxFreq([]));",
+                        "java",
+                                "import java.util.*;\n{{USER_CODE}}\npublic class Main { public static void main(String[] a){} }"),
+                "def max_freq(nums: list[int]) -> int:\n    return 1",
+                List.of(
+                        new RoadmapAiClient.GeneratedTestCase("1 2 2", "2"),
+                        new RoadmapAiClient.GeneratedTestCase("5", "1")),
+                List.of(
+                        new RoadmapAiClient.GeneratedTestCase("3 3 3", "3"),
+                        new RoadmapAiClient.GeneratedTestCase("1 1", "2")));
+
+        when(roadmapTaskRepository.findByIdAndUserId(99L, userId)).thenReturn(Optional.of(task));
+        when(assessmentQuestionRepository.findCodingQuestionsByAssessmentId(assessmentId))
+                .thenReturn(List.of());
+        when(codingQuestionRepository.findPracticePoolByTopicId(1000L)).thenReturn(List.of());
+        when(roadmapAiClient.generatePracticeCoding(any(), any(), any(), any())).thenReturn(Optional.of(aiCoding));
+        when(codingService.verifyTestCasesWithPython(any(), any(), any())).thenAnswer(inv -> inv.getArgument(2));
+
+        com.careercompass.coding.CodingQuestion savedCq = com.careercompass.coding.CodingQuestion.builder()
+                .codingId(888L)
+                .topic(topic)
+                .title("Frequency Counter")
+                .active(false)
+                .build();
+        when(codingService.saveVerifiedPracticeProblem(any(), any(), any(), any(), any(), any(), any(), any(), any()))
+                .thenReturn(savedCq);
+        when(roadmapTaskRepository.save(any(RoadmapTask.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(codingService.getPracticeProblem(888L))
+                .thenReturn(new com.careercompass.coding.dto.CodingProblemDto(
+                        888L,
+                        1,
+                        "Python",
+                        "Hash Tables",
+                        "Frequency Counter",
+                        com.careercompass.assessment.Difficulty.EASY,
+                        "stmt",
+                        "in",
+                        "out",
+                        "cons",
+                        Map.of(),
+                        2000,
+                        256,
+                        10,
+                        List.of()));
+
+        service.getPracticeCodingProblem(userId, 99L);
+
+        org.mockito.Mockito.verify(codingService)
+                .verifyTestCasesWithPython(
+                        org.mockito.ArgumentMatchers.eq(aiCoding.referenceSolutionPython()),
+                        org.mockito.ArgumentMatchers.eq(aiCoding.driverCode().get("python")),
+                        any());
+        @SuppressWarnings("unchecked")
+        org.mockito.ArgumentCaptor<Map<String, String>> starterCaptor = org.mockito.ArgumentCaptor.forClass(Map.class);
+        org.mockito.Mockito.verify(codingService)
+                .saveVerifiedPracticeProblem(
+                        any(), any(), any(), any(), any(), any(), any(), starterCaptor.capture(), any());
+        Map<String, String> capturedStarter = starterCaptor.getValue();
+        assertTrue(capturedStarter.containsKey("__driver_python"));
+        assertTrue(capturedStarter.containsKey("__driver_javascript"));
+        assertTrue(capturedStarter.containsKey("__driver_java"));
+    }
 }

@@ -433,13 +433,26 @@ public class RoadmapService {
                         .build());
             }
 
-            List<TestCase> verified =
-                    codingService.verifyTestCasesWithPython(aiCoding.referenceSolutionPython(), candidateCases);
+            String pythonDriver =
+                    aiCoding.driverCode() != null ? aiCoding.driverCode().get("python") : null;
+            List<TestCase> verified = codingService.verifyTestCasesWithPython(
+                    aiCoding.referenceSolutionPython(), pythonDriver, candidateCases);
             long verifiedSamples =
                     verified.stream().filter(tc -> !tc.isHidden()).count();
             long verifiedHidden = verified.stream().filter(TestCase::isHidden).count();
 
             if (verifiedSamples >= 2 && verifiedHidden >= 2) {
+                Map<String, String> mergedStarterCode = new java.util.LinkedHashMap<>();
+                if (aiCoding.starterCode() != null) {
+                    mergedStarterCode.putAll(aiCoding.starterCode());
+                }
+                if (aiCoding.driverCode() != null) {
+                    aiCoding.driverCode().forEach((lang, driver) -> {
+                        if (lang != null && driver != null && driver.contains("{{USER_CODE}}")) {
+                            mergedStarterCode.put("__driver_" + lang.trim().toLowerCase(java.util.Locale.ROOT), driver);
+                        }
+                    });
+                }
                 Difficulty diff =
                         "MEDIUM".equalsIgnoreCase(aiCoding.difficulty()) ? Difficulty.MEDIUM : Difficulty.EASY;
                 CodingQuestion saved = codingService.saveVerifiedPracticeProblem(
@@ -450,7 +463,7 @@ public class RoadmapService {
                         aiCoding.inputFormat(),
                         aiCoding.outputFormat(),
                         aiCoding.constraints(),
-                        aiCoding.starterCode(),
+                        mergedStarterCode,
                         verified);
                 task.setCodingQuestion(saved);
                 roadmapTaskRepository.save(task);
@@ -758,6 +771,12 @@ public class RoadmapService {
                 .build());
 
         int order = 1;
+        Set<Long> topicsWithCodingFailure = new HashSet<>();
+        for (CodingFailureSignal cf : codingFailures) {
+            if (cf.topicId() != null) {
+                topicsWithCodingFailure.add(cf.topicId());
+            }
+        }
         Set<Long> persistedTopicIds = new HashSet<>();
         for (TopicPlan tpPlan : plan.topics()) {
             if (tpPlan.topicId() == null || !allowedTopics.containsKey(tpPlan.topicId())) {
@@ -787,6 +806,13 @@ public class RoadmapService {
 
             for (TaskPlan tPlan : tasks) {
                 RoadmapTaskType taskType = parseTaskType(tPlan.taskType());
+                if (taskType == RoadmapTaskType.CODING_CHALLENGE
+                        && !isCodingEligibleTopic(
+                                topic.getTopicName(),
+                                codingByTopicId.getOrDefault(topic.getTopicId(), List.of()),
+                                topicsWithCodingFailure.contains(topic.getTopicId()))) {
+                    continue;
+                }
                 CodingQuestion linkedCoding = null;
                 if (taskType == RoadmapTaskType.CODING_CHALLENGE && tPlan.codingId() != null) {
                     linkedCoding = codingById.get(tPlan.codingId());
@@ -913,6 +939,52 @@ public class RoadmapService {
                     null));
         }
         return tasks;
+    }
+
+    private boolean isCodingEligibleTopic(String topicName, List<CodingQuestion> codingList, boolean hasCodingFailure) {
+        if (hasCodingFailure || (codingList != null && !codingList.isEmpty())) {
+            return true;
+        }
+        if (topicName == null || topicName.isBlank()) {
+            return false;
+        }
+        String lower = topicName.toLowerCase(java.util.Locale.ROOT);
+        List<String> nonCodingKeywords = List.of(
+                "bean",
+                "spring",
+                "ioc",
+                "dependency injection",
+                "rest",
+                "http",
+                "api design",
+                "architecture",
+                "system design",
+                "solid",
+                "docker",
+                "kubernetes",
+                "ci/cd",
+                "git",
+                "sql",
+                "database",
+                "normalization",
+                "html",
+                "css",
+                "security",
+                "oauth",
+                "jwt",
+                "testing",
+                "junit",
+                "mockito",
+                "maven",
+                "gradle",
+                "stream",
+                "lambda");
+        for (String kw : nonCodingKeywords) {
+            if (lower.contains(kw)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private RoadmapResponse buildResponse(Roadmap roadmap, String careerName) {

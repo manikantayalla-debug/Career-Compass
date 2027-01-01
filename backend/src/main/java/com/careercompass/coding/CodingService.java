@@ -244,14 +244,23 @@ public class CodingService {
     }
 
     public List<TestCase> verifyTestCasesWithPython(String pythonCode, List<TestCase> candidateCases) {
+        return verifyTestCasesWithPython(pythonCode, null, candidateCases);
+    }
+
+    public List<TestCase> verifyTestCasesWithPython(
+            String pythonCode, String pythonDriverTemplate, List<TestCase> candidateCases) {
         if (pythonCode == null || pythonCode.isBlank() || candidateCases.isEmpty()) {
             return List.of();
         }
+        Map<String, String> starterWithDriver =
+                (pythonDriverTemplate != null && pythonDriverTemplate.contains("{{USER_CODE}}"))
+                        ? Map.of("__driver_python", pythonDriverTemplate)
+                        : Map.of();
         CodingQuestion transientProblem = CodingQuestion.builder()
                 .codingId(-1L)
                 .evaluationMode(EvaluationMode.PISTON_CONSOLE)
                 .timeLimitMs(2000)
-                .starterCode(Map.of())
+                .starterCode(starterWithDriver)
                 .build();
         RunCodeRequest refReq = new RunCodeRequest(-1L, "python", pythonCode);
         ExecutionSummary summary = executeAgainstCases(transientProblem, refReq, candidateCases);

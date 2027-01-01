@@ -234,19 +234,23 @@ public class GeminiRoadmapAiClient implements RoadmapAiClient {
                     (excludedTitles == null || excludedTitles.isEmpty()) ? "None" : String.join(", ", excludedTitles);
             String prompt =
                     """
-                    Create 1 practical, self-contained STDIN/STDOUT stepping-stone coding practice problem for a software engineering student.
+                    Create 1 practical, LeetCode function-return style stepping-stone coding practice problem for a software engineering student.
                     Technology: %s
                     Topic: %s
                     Focus: %s
                     Do NOT repeat or copy any of these previously failed problems: %s
 
                     RULES:
-                    1. Difficulty should be EASY or MEDIUM and teach the prerequisite building-block skill described in Focus.
-                    2. Input must be read from standard input (stdin) and output printed to standard output (stdout).
-                    3. Provide starterCode for python, javascript (Node.js using fs.readFileSync(0,'utf8')), and java (public class Main with Scanner).
-                    4. Provide a complete, bug-free referenceSolutionPython that reads stdin and prints the exact expectedOutput.
-                    5. Provide exactly 3 sampleTestCases and 3 hiddenTestCases (edge cases like empty/min/max/duplicates).
-                    6. Every expectedOutput MUST match what referenceSolutionPython prints to stdout for that inputData.
+                    1. Align the problem title and problemStatement directly with Focus so the student practices the exact skill described on their task card.
+                    2. Difficulty should be EASY or MEDIUM and focus on imperative/algorithmic problem-solving (arrays, strings, hash maps, loops, two pointers, recursion, etc.). Do NOT generate Java Stream API / stream-pipeline questions.
+                    3. Use LeetCode function-return style (NOT STDIN/STDOUT boilerplate in starterCode):
+                       - starterCode.python: clean Python function signature with type hints and `pass` (NO input() or print()).
+                       - starterCode.javascript: clean JS function signature (NO fs.readFileSync or console.log()).
+                       - starterCode.java: `class Solution { public <ReturnType> <methodName>(...) { ... } }` (NO Scanner, NO System.out.println, NO `public class Main`).
+                    4. Provide driverCode for python, javascript, and java. Each driverCode value MUST contain the exact literal placeholder `{{USER_CODE}}`, read raw stdin (`sys.stdin.read()` / `fs.readFileSync(0,'utf8')` / `java.util.Scanner`), parse inputData, call the starterCode function/method, and print the exact expectedOutput to stdout.
+                       - For driverCode.java, include `import java.util.*;`, then `{{USER_CODE}}`, then `public class Main { public static void main(String[] args) { ... } }` calling `new Solution().<methodName>(...)`.
+                    5. Provide referenceSolutionPython containing ONLY the completed Python function matching starterCode.python's exact signature (no stdin reading, no print). It will be combined with driverCode.python via `{{USER_CODE}}` to verify all test cases.
+                    6. Provide exactly 3 sampleTestCases and 3 hiddenTestCases (edge cases like empty/min/max/duplicates). Every expectedOutput MUST match what driverCode.python + referenceSolutionPython prints to stdout for that inputData.
                     """
                             .formatted(technologyName, topicName, taskFocus != null ? taskFocus : topicName, excluded);
 
@@ -291,6 +295,9 @@ public class GeminiRoadmapAiClient implements RoadmapAiClient {
             if (coding == null
                     || coding.referenceSolutionPython() == null
                     || coding.referenceSolutionPython().isBlank()
+                    || coding.driverCode() == null
+                    || coding.driverCode().get("python") == null
+                    || !coding.driverCode().get("python").contains("{{USER_CODE}}")
                     || coding.sampleTestCases() == null
                     || coding.hiddenTestCases() == null) {
                 return Optional.empty();
@@ -332,6 +339,7 @@ public class GeminiRoadmapAiClient implements RoadmapAiClient {
         props.put("outputFormat", Map.of("type", "STRING"));
         props.put("constraints", Map.of("type", "STRING"));
         props.put("starterCode", starterSchema);
+        props.put("driverCode", starterSchema);
         props.put("referenceSolutionPython", Map.of("type", "STRING"));
         props.put("sampleTestCases", Map.of("type", "ARRAY", "items", testCaseSchema));
         props.put("hiddenTestCases", Map.of("type", "ARRAY", "items", testCaseSchema));
@@ -350,6 +358,7 @@ public class GeminiRoadmapAiClient implements RoadmapAiClient {
                         "outputFormat",
                         "constraints",
                         "starterCode",
+                        "driverCode",
                         "referenceSolutionPython",
                         "sampleTestCases",
                         "hiddenTestCases"));
@@ -365,10 +374,13 @@ public class GeminiRoadmapAiClient implements RoadmapAiClient {
                 1. Order topics from most urgent to least urgent: WEAK topics first (priority HIGH), then UNASSESSED or AVERAGE topics (priority MEDIUM), then STRONG topics if any review is useful (priority LOW).
                 2. Every topicId MUST come strictly from input.topicSignals.
                 3. For each topic, generate 2 to 4 concrete tasks using ONLY taskType values: READING_RESOURCE, MCQ_PRACTICE, CODING_CHALLENGE.
-                4. When taskType is CODING_CHALLENGE:
-                   - NEVER re-assign or repeat any problem from input.codingFailures (do NOT create "Fix <failed problem>" tasks and do NOT use a failed codingId).
-                   - Instead, create 2 progressive stepping-stone CODING_CHALLENGE tasks per weak/failed coding topic: (a) a Foundational Warm-Up teaching the missing prerequisite sub-skill, and (b) a Pattern Transfer problem using the same technique on a fresh problem.
-                   - Set codingId to a DIFFERENT unseen problem from input.availableCodingProblems if one matches, or set codingId to null so the practice IDE generates a fresh stepping-stone problem.
+                4. STRICT CODING_CHALLENGE ELIGIBILITY:
+                   - ONLY create CODING_CHALLENGE tasks for actual programming, language-fundamentals, or algorithmic/data-structure topics (e.g., Core Java, Python, JavaScript, Data Structures, Algorithms, Arrays, Strings, Hash Tables, Sorting, Recursion, Trees, Graphs) OR topics present in input.codingFailures.
+                   - NEVER create CODING_CHALLENGE tasks for framework configuration, architecture, DevOps, or theory topics (e.g., Spring Bean Configuration, Dependency Injection, REST Semantics, HTTP/API Theory, SQL Theory, Git, Docker, HTML/CSS, JUnit/Mockito, Java Streams). Use ONLY READING_RESOURCE and MCQ_PRACTICE for those topics.
+                   - When CODING_CHALLENGE is eligible:
+                     - NEVER re-assign or repeat any problem from input.codingFailures (do NOT create "Fix <failed problem>" tasks and do NOT use a failed codingId).
+                     - Create 2 progressive stepping-stone CODING_CHALLENGE tasks per weak/failed coding topic: (a) a Foundational Warm-Up teaching the missing prerequisite sub-skill, and (b) a Pattern Transfer problem using the same technique on a fresh LeetCode-style problem (avoiding Java Streams).
+                     - Set codingId to a DIFFERENT unseen problem from input.availableCodingProblems if one matches, or set codingId to null so the practice IDE generates a fresh stepping-stone problem.
                 5. When taskType is READING_RESOURCE, set resourceUrl to a matching url from input.availableResources for that topicId if present (or null if none exists).
                 6. Address each coding failure's failureCategory, language, stderrSummary, and codeSnippet in task titles and descriptions:
                    - UNATTEMPTED: guided concept walkthrough + simpler warm-up coding challenge before pattern transfer.
