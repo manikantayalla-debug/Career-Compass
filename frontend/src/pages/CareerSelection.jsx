@@ -231,32 +231,26 @@ export default function CareerSelection() {
 
           {locked && (
             <section
-              className="cc-card"
+              className="cc-card--soft"
               style={{
                 padding: '14px 18px',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 gap: 12,
-                background: '#fffbeb',
-                borderColor: '#fde68a',
               }}
             >
-              <p style={{ fontSize: 13, color: '#92400e', margin: 0 }}>
+              <p className="portal-subtitle" style={{ margin: 0 }}>
                 Your career track and technologies are locked because you have
                 already started an assessment. Reset your career track to switch
                 paths and start fresh.
               </p>
               <button
                 type="button"
-                className="cc-btn cc-btn--sm cc-btn--outline"
+                className="cc-btn cc-btn--sm cc-btn--danger-outline"
                 disabled={resetting}
                 onClick={() => setShowResetConfirm(true)}
-                style={{
-                  borderColor: '#f59e0b',
-                  color: '#92400e',
-                  whiteSpace: 'nowrap',
-                }}
+                style={{ flexShrink: 0 }}
               >
                 Reset Career Track
               </button>
@@ -426,16 +420,40 @@ export default function CareerSelection() {
           </section>
 
           {showResetConfirm && (
-            <div className="cc-modal-backdrop" role="dialog" aria-modal="true">
-              <div className="cc-modal" style={{ maxWidth: 460 }}>
-                <h3 className="cc-section-title" style={{ marginBottom: 8 }}>
-                  Reset Career Track?
-                </h3>
-                <p className="portal-subtitle" style={{ marginBottom: 16 }}>
-                  Resetting your career track will clear your current assessment
-                  attempts, skill gap analysis, and personalized roadmap so you
-                  can choose a new career and start fresh.
-                </p>
+            <div
+              role="dialog"
+              aria-modal="true"
+              style={{
+                position: 'fixed',
+                inset: 0,
+                background: 'rgba(15, 23, 42, 0.55)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: 20,
+                zIndex: 1000,
+              }}
+            >
+              <div
+                className="cc-card"
+                style={{
+                  width: '100%',
+                  maxWidth: 460,
+                  padding: 24,
+                  display: 'grid',
+                  gap: 16,
+                }}
+              >
+                <div>
+                  <h3 className="cc-section-title" style={{ marginBottom: 8 }}>
+                    Reset Career Track?
+                  </h3>
+                  <p className="portal-subtitle" style={{ margin: 0 }}>
+                    Resetting your career track will clear your current
+                    assessment attempts, skill gap analysis, and personalized
+                    roadmap so you can choose a new career and start fresh.
+                  </p>
+                </div>
                 <div
                   style={{
                     display: 'flex',
@@ -453,7 +471,7 @@ export default function CareerSelection() {
                   </button>
                   <button
                     type="button"
-                    className="cc-btn cc-btn--navy"
+                    className="cc-btn cc-btn--danger"
                     disabled={resetting}
                     onClick={handleResetCareer}
                   >
