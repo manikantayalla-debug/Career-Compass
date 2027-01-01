@@ -30,6 +30,7 @@ public interface RoadmapAiClient {
             String outputFormat,
             String constraints,
             Map<String, String> starterCode,
+            Map<String, String> driverCode,
             String referenceSolutionPython,
             List<GeneratedTestCase> sampleTestCases,
             List<GeneratedTestCase> hiddenTestCases) {}
