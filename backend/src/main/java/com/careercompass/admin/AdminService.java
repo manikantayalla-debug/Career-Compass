@@ -1,5 +1,6 @@
 package com.careercompass.admin;
 
+import com.careercompass.admin.dto.AddTechnologyRequest;
 import com.careercompass.admin.dto.AdminCodingItemDto;
 import com.careercompass.admin.dto.AdminContentResponse;
 import com.careercompass.admin.dto.AdminDashboardResponse;
@@ -12,6 +13,7 @@ import com.careercompass.admin.dto.AdminTestCaseDto;
 import com.careercompass.admin.dto.AdminTopicDto;
 import com.careercompass.admin.dto.AdminViolationItemDto;
 import com.careercompass.admin.dto.AssessmentTimeLimitsDto;
+import com.careercompass.admin.dto.CreateCareerRequest;
 import com.careercompass.admin.dto.RecentActivityItemDto;
 import com.careercompass.admin.dto.SaveCodingQuestionRequest;
 import com.careercompass.admin.dto.SaveMcqQuestionRequest;
@@ -23,11 +25,19 @@ import com.careercompass.assessment.AssessmentViolation;
 import com.careercompass.assessment.AssessmentViolationRepository;
 import com.careercompass.assessment.McqQuestion;
 import com.careercompass.assessment.McqQuestionRepository;
+import com.careercompass.career.Career;
 import com.careercompass.career.CareerRepository;
+import com.careercompass.career.CareerType;
+import com.careercompass.career.Skill;
+import com.careercompass.career.SkillRepository;
+import com.careercompass.career.Technology;
+import com.careercompass.career.TechnologyRepository;
 import com.careercompass.career.Topic;
 import com.careercompass.career.TopicRepository;
 import com.careercompass.career.UserCareerProfileRepository;
 import com.careercompass.career.UserTargetTechnologyRepository;
+import com.careercompass.career.dto.CareerOptionDto;
+import com.careercompass.career.dto.TechnologyDto;
 import com.careercompass.coding.CodingQuestion;
 import com.careercompass.coding.CodingQuestionRepository;
 import com.careercompass.coding.TestCase;
@@ -53,6 +63,7 @@ import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -67,6 +78,8 @@ public class AdminService {
 
     private final UserRepository userRepository;
     private final CareerRepository careerRepository;
+    private final TechnologyRepository technologyRepository;
+    private final SkillRepository skillRepository;
     private final AssessmentRepository assessmentRepository;
     private final ReadinessResultRepository readinessResultRepository;
     private final McqQuestionRepository mcqQuestionRepository;
@@ -171,6 +184,97 @@ public class AdminService {
                         && opt.id().equals(request.correctOptionId().trim()));
         if (!matchesOption) {
             throw new IllegalArgumentException("Correct option ID must match one of the provided options");
+        }
+    }
+
+    @CacheEvict(cacheNames = CacheConfig.CAREERS_CACHE, allEntries = true)
+    @Transactional
+    public CareerOptionDto createCareerTrack(CreateCareerRequest request) {
+        String name = request.name().trim();
+        boolean duplicate = careerRepository.findAllByOrderByCareerIdAsc().stream()
+                .anyMatch(c -> c.getCareerName().equalsIgnoreCase(name));
+        if (duplicate) {
+            throw new IllegalArgumentException("A career track named '" + name + "' already exists");
+        }
+        Career savedCareer = careerRepository.save(Career.builder()
+                .careerName(name)
+                .description(
+                        request.description() != null ? request.description().trim() : null)
+                .careerType(request.careerType() != null ? request.careerType() : CareerType.TECH)
+                .build());
+        Technology tech = createTechnologyWithDefaultTopic(
+                savedCareer, request.initialTechnologyName(), request.initialTechnologyDescription(), null);
+        return CareerOptionDto.from(savedCareer, List.of(TechnologyDto.from(tech)));
+    }
+
+    @CacheEvict(cacheNames = CacheConfig.CAREERS_CACHE, allEntries = true)
+    @Transactional
+    public TechnologyDto addTechnologyToCareer(Long careerId, AddTechnologyRequest request) {
+        Career career = careerRepository
+                .findById(careerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Career track not found"));
+        String techName = request.name().trim();
+        boolean duplicate = technologyRepository.findByCareer_CareerIdOrderByTechnologyIdAsc(careerId).stream()
+                .anyMatch(t -> t.getTechnologyName().equalsIgnoreCase(techName));
+        if (duplicate) {
+            throw new IllegalArgumentException(
+                    "Technology '" + techName + "' already exists in " + career.getCareerName());
+        }
+        Technology savedTech =
+                createTechnologyWithDefaultTopic(career, techName, request.description(), request.defaultTopicName());
+        return TechnologyDto.from(savedTech);
+    }
+
+    private Technology createTechnologyWithDefaultTopic(
+            Career career, String techName, String techDescription, String defaultTopicName) {
+        String cleanTechName = techName.trim();
+        Technology savedTech = technologyRepository.save(Technology.builder()
+                .career(career)
+                .technologyName(cleanTechName)
+                .description(techDescription != null ? techDescription.trim() : null)
+                .build());
+        Skill savedSkill = skillRepository.save(Skill.builder()
+                .technology(savedTech)
+                .skillName(cleanTechName + " Fundamentals")
+                .weightage(1)
+                .build());
+        String topicName = (defaultTopicName != null && !defaultTopicName.isBlank())
+                ? defaultTopicName.trim()
+                : cleanTechName + " Core Concepts";
+        topicRepository.save(Topic.builder()
+                .skill(savedSkill)
+                .topicName(topicName)
+                .description("Core concepts and practice for " + cleanTechName)
+                .build());
+        return savedTech;
+    }
+
+    @Transactional
+    public void deleteMcqQuestion(Long questionId) {
+        McqQuestion question = mcqQuestionRepository
+                .findById(questionId)
+                .orElseThrow(() -> new ResourceNotFoundException("MCQ question not found"));
+        try {
+            mcqQuestionRepository.delete(question);
+            mcqQuestionRepository.flush();
+        } catch (DataIntegrityViolationException ex) {
+            throw new IllegalArgumentException(
+                    "Cannot delete MCQ question because it is referenced by existing student assessments. Disable it instead.");
+        }
+    }
+
+    @Transactional
+    public void deleteCodingQuestion(Long codingId) {
+        CodingQuestion question = codingQuestionRepository
+                .findById(codingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Coding question not found"));
+        try {
+            testCaseRepository.deleteByCodingQuestion_CodingId(codingId);
+            codingQuestionRepository.delete(question);
+            codingQuestionRepository.flush();
+        } catch (DataIntegrityViolationException ex) {
+            throw new IllegalArgumentException(
+                    "Cannot delete coding problem because it is referenced by existing student assessments or roadmaps. Disable it instead.");
         }
     }
 

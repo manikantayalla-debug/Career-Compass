@@ -242,7 +242,7 @@ public class GeminiRoadmapAiClient implements RoadmapAiClient {
 
                     RULES:
                     1. Align the problem title and problemStatement directly with Focus so the student practices the exact skill described on their task card.
-                    2. Difficulty should be EASY or MEDIUM and focus on imperative/algorithmic problem-solving (arrays, strings, hash maps, loops, two pointers, recursion, etc.). Do NOT generate Java Stream API / stream-pipeline questions.
+                    2. Difficulty should be EASY or MEDIUM and focus on imperative/algorithmic problem-solving (arrays, strings, hash maps, loops, two pointers, recursion, etc.). Do NOT generate language-specific runtime/API problems (no Java Stream API, no JavaScript Promises/async-await, no callbacks/higher-order function arguments, no threads or DOM). Every problem must use standard primitive/array/string inputs and outputs solvable identically in Python, JavaScript, and Java.
                     3. Use LeetCode function-return style (NOT STDIN/STDOUT boilerplate in starterCode):
                        - starterCode.python: clean Python function signature with type hints and `pass` (NO input() or print()).
                        - starterCode.javascript: clean JS function signature (NO fs.readFileSync or console.log()).
@@ -375,8 +375,8 @@ public class GeminiRoadmapAiClient implements RoadmapAiClient {
                 2. Every topicId MUST come strictly from input.topicSignals.
                 3. For each topic, generate 2 to 4 concrete tasks using ONLY taskType values: READING_RESOURCE, MCQ_PRACTICE, CODING_CHALLENGE.
                 4. STRICT CODING_CHALLENGE ELIGIBILITY:
-                   - ONLY create CODING_CHALLENGE tasks for actual programming, language-fundamentals, or algorithmic/data-structure topics (e.g., Core Java, Python, JavaScript, Data Structures, Algorithms, Arrays, Strings, Hash Tables, Sorting, Recursion, Trees, Graphs) OR topics present in input.codingFailures.
-                   - NEVER create CODING_CHALLENGE tasks for framework configuration, architecture, DevOps, or theory topics (e.g., Spring Bean Configuration, Dependency Injection, REST Semantics, HTTP/API Theory, SQL Theory, Git, Docker, HTML/CSS, JUnit/Mockito, Java Streams). Use ONLY READING_RESOURCE and MCQ_PRACTICE for those topics.
+                   - ONLY create CODING_CHALLENGE tasks for topicIds that appear in input.codingFailures OR have at least one problem in input.availableCodingProblems.
+                   - For all other topics (conceptual, framework configuration, runtime/async theory, DevOps, SQL theory, etc.), use ONLY READING_RESOURCE and MCQ_PRACTICE.
                    - When CODING_CHALLENGE is eligible:
                      - NEVER re-assign or repeat any problem from input.codingFailures (do NOT create "Fix <failed problem>" tasks and do NOT use a failed codingId).
                      - Create 2 progressive stepping-stone CODING_CHALLENGE tasks per weak/failed coding topic: (a) a Foundational Warm-Up teaching the missing prerequisite sub-skill, and (b) a Pattern Transfer problem using the same technique on a fresh LeetCode-style problem (avoiding Java Streams).

@@ -30,6 +30,25 @@ export default function AdminContent() {
   const [codingForm, setCodingForm] = useState(null)
   const [savingCoding, setSavingCoding] = useState(false)
   const [codingModalError, setCodingModalError] = useState('')
+  const [deletingKey, setDeletingKey] = useState('')
+  const [careerModalOpen, setCareerModalOpen] = useState(false)
+  const [careerForm, setCareerForm] = useState({
+    name: '',
+    description: '',
+    careerType: 'TECH',
+    initialTechnologyName: '',
+    initialTechnologyDescription: '',
+  })
+  const [savingCareer, setSavingCareer] = useState(false)
+  const [careerModalError, setCareerModalError] = useState('')
+  const [techModalCareer, setTechModalCareer] = useState(null)
+  const [techForm, setTechForm] = useState({
+    name: '',
+    description: '',
+    defaultTopicName: '',
+  })
+  const [savingTech, setSavingTech] = useState(false)
+  const [techModalError, setTechModalError] = useState('')
 
   useEffect(() => {
     const token = localStorage.getItem('cc_token')
@@ -135,6 +154,145 @@ export default function AdminContent() {
       setError('Unable to reach server while updating question.')
     } finally {
       setTogglingKey('')
+    }
+  }
+
+  async function refreshCareersAndContent(token) {
+    const headers = { Authorization: `Bearer ${token}` }
+    const [careersRes, contentRes] = await Promise.all([
+      fetch('/api/careers', { headers }),
+      fetch('/api/admin/content', { headers }),
+    ])
+    if (careersRes.ok) {
+      const data = await careersRes.json().catch(() => [])
+      setCareers(Array.isArray(data) ? data : [])
+    }
+    if (contentRes.ok) {
+      const payload = await contentRes.json().catch(() => null)
+      if (payload) setContent(payload)
+    }
+  }
+
+  async function handleDeleteQuestion(type, id) {
+    if (
+      !window.confirm(
+        `Delete this ${type === 'mcq' ? 'MCQ' : 'coding'} question permanently?`
+      )
+    ) {
+      return
+    }
+    const token = localStorage.getItem('cc_token')
+    if (!token) return
+    const key = `${type}-${id}`
+    setDeletingKey(key)
+    setError('')
+    try {
+      const res = await fetch(`/api/admin/questions/${type}/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        setError(data.message || 'Unable to delete question.')
+        return
+      }
+      setContent((prev) => {
+        if (!prev) return prev
+        if (type === 'mcq') {
+          const mcqQuestions = prev.mcqQuestions.filter(
+            (q) => q.questionId !== id
+          )
+          return {
+            ...prev,
+            mcqQuestions,
+            totalMcqCount: mcqQuestions.length,
+            activeMcqCount: mcqQuestions.filter((q) => q.active).length,
+          }
+        }
+        const codingQuestions = prev.codingQuestions.filter(
+          (q) => q.codingId !== id
+        )
+        return {
+          ...prev,
+          codingQuestions,
+          totalCodingCount: codingQuestions.length,
+          activeCodingCount: codingQuestions.filter((q) => q.active).length,
+        }
+      })
+    } catch {
+      setError('Unable to reach server.')
+    } finally {
+      setDeletingKey('')
+    }
+  }
+
+  async function handleCreateCareer(e) {
+    e.preventDefault()
+    const token = localStorage.getItem('cc_token')
+    if (!token) return
+    setSavingCareer(true)
+    setCareerModalError('')
+    try {
+      const res = await fetch('/api/admin/careers', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(careerForm),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setCareerModalError(data.message || 'Unable to create career track.')
+        return
+      }
+      await refreshCareersAndContent(token)
+      setCareerModalOpen(false)
+      setCareerForm({
+        name: '',
+        description: '',
+        careerType: 'TECH',
+        initialTechnologyName: '',
+        initialTechnologyDescription: '',
+      })
+    } catch {
+      setCareerModalError('Unable to reach server.')
+    } finally {
+      setSavingCareer(false)
+    }
+  }
+
+  async function handleAddTechnology(e) {
+    e.preventDefault()
+    if (!techModalCareer) return
+    const token = localStorage.getItem('cc_token')
+    if (!token) return
+    setSavingTech(true)
+    setTechModalError('')
+    try {
+      const res = await fetch(
+        `/api/admin/careers/${techModalCareer.id}/technologies`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(techForm),
+        }
+      )
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setTechModalError(data.message || 'Unable to add technology.')
+        return
+      }
+      await refreshCareersAndContent(token)
+      setTechModalCareer(null)
+      setTechForm({ name: '', description: '', defaultTopicName: '' })
+    } catch {
+      setTechModalError('Unable to reach server.')
+    } finally {
+      setSavingTech(false)
     }
   }
 
@@ -625,9 +783,30 @@ export default function AdminContent() {
 
       {sectionTab === 'tracks' && (
         <section className="cc-card" style={{ padding: 24 }}>
-          <h2 style={{ fontSize: 18, fontWeight: 600, marginBottom: 14 }}>
-            Career Tracks &amp; Technologies
-          </h2>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: 12,
+              marginBottom: 14,
+            }}
+          >
+            <h2 style={{ fontSize: 18, fontWeight: 600 }}>
+              Career Tracks &amp; Technologies
+            </h2>
+            <button
+              type="button"
+              className="cc-btn cc-btn--navy"
+              onClick={() => {
+                setCareerModalError('')
+                setCareerModalOpen(true)
+              }}
+            >
+              + Create Career Track
+            </button>
+          </div>
 
           {loading ? (
             <p style={{ fontSize: 14, color: 'var(--cc-muted)' }}>
@@ -654,13 +833,34 @@ export default function AdminContent() {
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',
+                      gap: 10,
+                      flexWrap: 'wrap',
                       marginBottom: 8,
                     }}
                   >
                     <h3 style={{ fontSize: 16, fontWeight: 600 }}>
                       {career.name}
                     </h3>
-                    <StatusBadge tone="blue">{career.type}</StatusBadge>
+                    <div
+                      style={{ display: 'flex', alignItems: 'center', gap: 8 }}
+                    >
+                      <StatusBadge tone="blue">{career.type}</StatusBadge>
+                      <button
+                        type="button"
+                        className="cc-btn cc-btn--sm cc-btn--outline"
+                        onClick={() => {
+                          setTechModalError('')
+                          setTechForm({
+                            name: '',
+                            description: '',
+                            defaultTopicName: '',
+                          })
+                          setTechModalCareer(career)
+                        }}
+                      >
+                        + Add Technology
+                      </button>
+                    </div>
                   </div>
                   <p
                     style={{
@@ -830,6 +1030,19 @@ export default function AdminContent() {
                       >
                         {q.active ? 'Disable' : 'Enable'}
                       </button>
+                      <button
+                        type="button"
+                        className="cc-btn cc-btn--danger-outline"
+                        disabled={deletingKey === `mcq-${q.questionId}`}
+                        onClick={() =>
+                          handleDeleteQuestion('mcq', q.questionId)
+                        }
+                        style={{ padding: '6px 12px', fontSize: 12 }}
+                      >
+                        {deletingKey === `mcq-${q.questionId}`
+                          ? 'Deleting...'
+                          : 'Delete'}
+                      </button>
                     </div>
                   </div>
                 ))}
@@ -892,6 +1105,17 @@ export default function AdminContent() {
                       style={{ padding: '6px 12px', fontSize: 12 }}
                     >
                       {q.active ? 'Disable' : 'Enable'}
+                    </button>
+                    <button
+                      type="button"
+                      className="cc-btn cc-btn--danger-outline"
+                      disabled={deletingKey === `coding-${q.codingId}`}
+                      onClick={() => handleDeleteQuestion('coding', q.codingId)}
+                      style={{ padding: '6px 12px', fontSize: 12 }}
+                    >
+                      {deletingKey === `coding-${q.codingId}`
+                        ? 'Deleting...'
+                        : 'Delete'}
                     </button>
                   </div>
                 </div>
@@ -1537,6 +1761,264 @@ export default function AdminContent() {
                     : editingCodingId
                       ? 'Save Changes'
                       : 'Create Coding Problem'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {careerModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => !savingCareer && setCareerModalOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1000,
+            background: 'rgba(0, 0, 0, 0.72)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 24,
+          }}
+        >
+          <div
+            className="cc-card"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              padding: 24,
+              maxWidth: 520,
+              width: '100%',
+              display: 'grid',
+              gap: 14,
+            }}
+          >
+            <h3 style={{ fontSize: 18, fontWeight: 600 }}>
+              Create Career Track
+            </h3>
+            {careerModalError && (
+              <p className="error" role="alert">
+                {careerModalError}
+              </p>
+            )}
+            <form
+              onSubmit={handleCreateCareer}
+              style={{ display: 'grid', gap: 12 }}
+            >
+              <div>
+                <label className="cc-label">Career Name</label>
+                <input
+                  type="text"
+                  required
+                  className="cc-input"
+                  placeholder="e.g. AI / ML Engineer"
+                  value={careerForm.name}
+                  onChange={(e) =>
+                    setCareerForm((prev) => ({ ...prev, name: e.target.value }))
+                  }
+                />
+              </div>
+              <div>
+                <label className="cc-label">Career Type</label>
+                <select
+                  className="cc-input"
+                  value={careerForm.careerType}
+                  onChange={(e) =>
+                    setCareerForm((prev) => ({
+                      ...prev,
+                      careerType: e.target.value,
+                    }))
+                  }
+                >
+                  <option value="TECH">TECH</option>
+                  <option value="NON_TECH">NON_TECH</option>
+                </select>
+              </div>
+              <div>
+                <label className="cc-label">Description</label>
+                <textarea
+                  rows={2}
+                  className="cc-input"
+                  placeholder="Brief overview of this career track"
+                  value={careerForm.description}
+                  onChange={(e) =>
+                    setCareerForm((prev) => ({
+                      ...prev,
+                      description: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+              <div>
+                <label className="cc-label">Initial Technology Name</label>
+                <input
+                  type="text"
+                  required
+                  className="cc-input"
+                  placeholder="e.g. PyTorch"
+                  value={careerForm.initialTechnologyName}
+                  onChange={(e) =>
+                    setCareerForm((prev) => ({
+                      ...prev,
+                      initialTechnologyName: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+              <div>
+                <label className="cc-label">
+                  Initial Technology Description (Optional)
+                </label>
+                <input
+                  type="text"
+                  className="cc-input"
+                  placeholder="e.g. Neural networks and model training"
+                  value={careerForm.initialTechnologyDescription}
+                  onChange={(e) =>
+                    setCareerForm((prev) => ({
+                      ...prev,
+                      initialTechnologyDescription: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'flex-end',
+                  gap: 10,
+                  marginTop: 4,
+                }}
+              >
+                <button
+                  type="button"
+                  className="cc-btn cc-btn--outline"
+                  disabled={savingCareer}
+                  onClick={() => setCareerModalOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="cc-btn cc-btn--navy"
+                  disabled={savingCareer}
+                >
+                  {savingCareer ? 'Creating...' : 'Create Career Track'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {techModalCareer && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => !savingTech && setTechModalCareer(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1000,
+            background: 'rgba(0, 0, 0, 0.72)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 24,
+          }}
+        >
+          <div
+            className="cc-card"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              padding: 24,
+              maxWidth: 480,
+              width: '100%',
+              display: 'grid',
+              gap: 14,
+            }}
+          >
+            <h3 style={{ fontSize: 18, fontWeight: 600 }}>
+              Add Technology to {techModalCareer.name}
+            </h3>
+            {techModalError && (
+              <p className="error" role="alert">
+                {techModalError}
+              </p>
+            )}
+            <form
+              onSubmit={handleAddTechnology}
+              style={{ display: 'grid', gap: 12 }}
+            >
+              <div>
+                <label className="cc-label">Technology Name</label>
+                <input
+                  type="text"
+                  required
+                  className="cc-input"
+                  placeholder="e.g. TypeScript"
+                  value={techForm.name}
+                  onChange={(e) =>
+                    setTechForm((prev) => ({ ...prev, name: e.target.value }))
+                  }
+                />
+              </div>
+              <div>
+                <label className="cc-label">Description (Optional)</label>
+                <input
+                  type="text"
+                  className="cc-input"
+                  placeholder="e.g. Static typing for JavaScript"
+                  value={techForm.description}
+                  onChange={(e) =>
+                    setTechForm((prev) => ({
+                      ...prev,
+                      description: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+              <div>
+                <label className="cc-label">
+                  Default Topic Name (Optional)
+                </label>
+                <input
+                  type="text"
+                  className="cc-input"
+                  placeholder="e.g. Generics & Type Narrowing"
+                  value={techForm.defaultTopicName}
+                  onChange={(e) =>
+                    setTechForm((prev) => ({
+                      ...prev,
+                      defaultTopicName: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'flex-end',
+                  gap: 10,
+                  marginTop: 4,
+                }}
+              >
+                <button
+                  type="button"
+                  className="cc-btn cc-btn--outline"
+                  disabled={savingTech}
+                  onClick={() => setTechModalCareer(null)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="cc-btn cc-btn--navy"
+                  disabled={savingTech}
+                >
+                  {savingTech ? 'Adding...' : 'Add Technology'}
                 </button>
               </div>
             </form>

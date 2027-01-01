@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.careercompass.admin.dto.AddTechnologyRequest;
 import com.careercompass.admin.dto.AdminCodingItemDto;
 import com.careercompass.admin.dto.AdminContentResponse;
 import com.careercompass.admin.dto.AdminDashboardResponse;
@@ -17,6 +18,7 @@ import com.careercompass.admin.dto.AdminStudentDetailResponse;
 import com.careercompass.admin.dto.AdminStudentItemDto;
 import com.careercompass.admin.dto.AdminTestCaseDto;
 import com.careercompass.admin.dto.AssessmentTimeLimitsDto;
+import com.careercompass.admin.dto.CreateCareerRequest;
 import com.careercompass.admin.dto.SaveCodingQuestionRequest;
 import com.careercompass.admin.dto.SaveMcqQuestionRequest;
 import com.careercompass.assessment.Assessment;
@@ -32,8 +34,11 @@ import com.careercompass.assessment.McqQuestionRepository;
 import com.careercompass.assessment.ViolationType;
 import com.careercompass.career.Career;
 import com.careercompass.career.CareerRepository;
+import com.careercompass.career.CareerType;
 import com.careercompass.career.Skill;
+import com.careercompass.career.SkillRepository;
 import com.careercompass.career.Technology;
+import com.careercompass.career.TechnologyRepository;
 import com.careercompass.career.Topic;
 import com.careercompass.career.TopicRepository;
 import com.careercompass.career.UserCareerProfileRepository;
@@ -70,6 +75,12 @@ class AdminServiceTest {
 
     @Mock
     private CareerRepository careerRepository;
+
+    @Mock
+    private TechnologyRepository technologyRepository;
+
+    @Mock
+    private SkillRepository skillRepository;
 
     @Mock
     private AssessmentRepository assessmentRepository;
@@ -428,6 +439,71 @@ class AdminServiceTest {
         assertEquals("Backend Engineer", detail.careerName());
         assertEquals(50, detail.roadmapCompletionPercentage());
         assertEquals(0, detail.violations().size());
+    }
+
+    @Test
+    void createCareerTrack_savesCareerTechSkillAndTopic() {
+        when(careerRepository.findAllByOrderByCareerIdAsc()).thenReturn(List.of());
+        when(careerRepository.save(any(Career.class))).thenAnswer(inv -> {
+            Career c = inv.getArgument(0);
+            c.setCareerId(10L);
+            return c;
+        });
+        when(technologyRepository.save(any(Technology.class))).thenAnswer(inv -> {
+            Technology t = inv.getArgument(0);
+            t.setTechnologyId(20L);
+            return t;
+        });
+        when(skillRepository.save(any(Skill.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(topicRepository.save(any(Topic.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        var res = adminService.createCareerTrack(new CreateCareerRequest(
+                "AI Engineer", "Build AI systems", CareerType.TECH, "PyTorch", "Deep learning"));
+
+        assertEquals("AI Engineer", res.name());
+        assertEquals(1, res.technologies().size());
+        assertEquals("PyTorch", res.technologies().get(0).name());
+        verify(topicRepository).save(any(Topic.class));
+    }
+
+    @Test
+    void addTechnologyToCareer_addsTechAndDefaultTopic() {
+        Career career = Career.builder()
+                .careerId(10L)
+                .careerName("AI Engineer")
+                .careerType(CareerType.TECH)
+                .build();
+        when(careerRepository.findById(10L)).thenReturn(Optional.of(career));
+        when(technologyRepository.findByCareer_CareerIdOrderByTechnologyIdAsc(10L))
+                .thenReturn(List.of());
+        when(technologyRepository.save(any(Technology.class))).thenAnswer(inv -> {
+            Technology t = inv.getArgument(0);
+            t.setTechnologyId(21L);
+            return t;
+        });
+        when(skillRepository.save(any(Skill.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(topicRepository.save(any(Topic.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        var tech = adminService.addTechnologyToCareer(
+                10L, new AddTechnologyRequest("LangChain", "LLM apps", "Prompt Pipelines"));
+
+        assertEquals("LangChain", tech.name());
+        verify(topicRepository).save(any(Topic.class));
+    }
+
+    @Test
+    void deleteQuestions_deletesMcqAndCodingWithTestCases() {
+        McqQuestion mcq = McqQuestion.builder().questionId(5L).build();
+        CodingQuestion coding = CodingQuestion.builder().codingId(7L).build();
+        when(mcqQuestionRepository.findById(5L)).thenReturn(Optional.of(mcq));
+        when(codingQuestionRepository.findById(7L)).thenReturn(Optional.of(coding));
+
+        adminService.deleteMcqQuestion(5L);
+        adminService.deleteCodingQuestion(7L);
+
+        verify(mcqQuestionRepository).delete(mcq);
+        verify(testCaseRepository).deleteByCodingQuestion_CodingId(7L);
+        verify(codingQuestionRepository).delete(coding);
     }
 
     private Topic buildTopic(String techName, String topicName) {

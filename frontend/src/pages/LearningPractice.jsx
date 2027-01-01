@@ -186,13 +186,24 @@ export default function LearningPractice() {
         throw new Error(data?.message || 'Unable to load coding problem')
       }
       const starter = data.starterCode || {}
-      const initialLang = starter.python
-        ? 'python'
-        : starter.javascript
-          ? 'javascript'
-          : starter.java
-            ? 'java'
-            : 'python'
+      const tech = (data.technologyName || '').toLowerCase()
+      const preferredLang = tech.includes('javascript')
+        ? 'javascript'
+        : tech.includes('java')
+          ? 'java'
+          : tech.includes('python')
+            ? 'python'
+            : null
+      const initialLang =
+        preferredLang && starter[preferredLang]
+          ? preferredLang
+          : starter.python
+            ? 'python'
+            : starter.javascript
+              ? 'javascript'
+              : starter.java
+                ? 'java'
+                : 'python'
       setCodingLang(initialLang)
       setCodingCode(starter[initialLang] || '')
       setCodingModal({ taskId, problem: data })

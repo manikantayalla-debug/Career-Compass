@@ -841,7 +841,6 @@ public class RoadmapService {
                 RoadmapTaskType taskType = parseTaskType(tPlan.taskType());
                 if (taskType == RoadmapTaskType.CODING_CHALLENGE
                         && !isCodingEligibleTopic(
-                                topic.getTopicName(),
                                 codingByTopicId.getOrDefault(topic.getTopicId(), List.of()),
                                 topicsWithCodingFailure.contains(topic.getTopicId()))) {
                     continue;
@@ -974,50 +973,8 @@ public class RoadmapService {
         return tasks;
     }
 
-    private boolean isCodingEligibleTopic(String topicName, List<CodingQuestion> codingList, boolean hasCodingFailure) {
-        if (hasCodingFailure || (codingList != null && !codingList.isEmpty())) {
-            return true;
-        }
-        if (topicName == null || topicName.isBlank()) {
-            return false;
-        }
-        String lower = topicName.toLowerCase(java.util.Locale.ROOT);
-        List<String> nonCodingKeywords = List.of(
-                "bean",
-                "spring",
-                "ioc",
-                "dependency injection",
-                "rest",
-                "http",
-                "api design",
-                "architecture",
-                "system design",
-                "solid",
-                "docker",
-                "kubernetes",
-                "ci/cd",
-                "git",
-                "sql",
-                "database",
-                "normalization",
-                "html",
-                "css",
-                "security",
-                "oauth",
-                "jwt",
-                "testing",
-                "junit",
-                "mockito",
-                "maven",
-                "gradle",
-                "stream",
-                "lambda");
-        for (String kw : nonCodingKeywords) {
-            if (lower.contains(kw)) {
-                return false;
-            }
-        }
-        return true;
+    private boolean isCodingEligibleTopic(List<CodingQuestion> codingList, boolean hasCodingFailure) {
+        return hasCodingFailure || (codingList != null && !codingList.isEmpty());
     }
 
     private RoadmapResponse buildResponse(Roadmap roadmap, String careerName) {
