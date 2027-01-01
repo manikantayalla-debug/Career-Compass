@@ -6,6 +6,7 @@ import java.util.UUID;
 
 public record AdminStudentReportDto(
         UUID assessmentId,
+        UUID userId,
         String studentName,
         String email,
         String careerName,

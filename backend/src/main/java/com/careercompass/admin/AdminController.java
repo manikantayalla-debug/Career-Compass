@@ -5,13 +5,18 @@ import com.careercompass.admin.dto.AdminContentResponse;
 import com.careercompass.admin.dto.AdminDashboardResponse;
 import com.careercompass.admin.dto.AdminMcqItemDto;
 import com.careercompass.admin.dto.AdminReportsResponse;
+import com.careercompass.admin.dto.AdminStudentDetailResponse;
+import com.careercompass.admin.dto.AdminStudentItemDto;
 import com.careercompass.admin.dto.AssessmentTimeLimitsDto;
 import com.careercompass.admin.dto.SaveCodingQuestionRequest;
 import com.careercompass.admin.dto.SaveMcqQuestionRequest;
 import jakarta.validation.Valid;
+import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -85,5 +90,27 @@ public class AdminController {
     @PatchMapping("/questions/coding/{codingId}/toggle")
     public ResponseEntity<AdminCodingItemDto> toggleCodingQuestion(@PathVariable Long codingId) {
         return ResponseEntity.ok(adminService.toggleCodingQuestion(codingId));
+    }
+
+    @GetMapping("/users")
+    public ResponseEntity<List<AdminStudentItemDto>> getStudents() {
+        return ResponseEntity.ok(adminService.getStudents());
+    }
+
+    @GetMapping("/users/{userId}")
+    public ResponseEntity<AdminStudentDetailResponse> getStudentDetail(@PathVariable UUID userId) {
+        return ResponseEntity.ok(adminService.getStudentDetail(userId));
+    }
+
+    @PostMapping("/users/{userId}/reset")
+    public ResponseEntity<Void> resetStudentProgress(@PathVariable UUID userId) {
+        adminService.resetStudentProgress(userId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/users/{userId}")
+    public ResponseEntity<Void> deleteStudent(@PathVariable UUID userId) {
+        adminService.deleteStudent(userId);
+        return ResponseEntity.noContent().build();
     }
 }

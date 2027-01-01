@@ -5,6 +5,8 @@ import com.careercompass.admin.dto.AdminContentResponse;
 import com.careercompass.admin.dto.AdminDashboardResponse;
 import com.careercompass.admin.dto.AdminMcqItemDto;
 import com.careercompass.admin.dto.AdminReportsResponse;
+import com.careercompass.admin.dto.AdminStudentDetailResponse;
+import com.careercompass.admin.dto.AdminStudentItemDto;
 import com.careercompass.admin.dto.AdminStudentReportDto;
 import com.careercompass.admin.dto.AdminTestCaseDto;
 import com.careercompass.admin.dto.AdminTopicDto;
@@ -24,15 +26,23 @@ import com.careercompass.assessment.McqQuestionRepository;
 import com.careercompass.career.CareerRepository;
 import com.careercompass.career.Topic;
 import com.careercompass.career.TopicRepository;
+import com.careercompass.career.UserCareerProfileRepository;
+import com.careercompass.career.UserTargetTechnologyRepository;
 import com.careercompass.coding.CodingQuestion;
 import com.careercompass.coding.CodingQuestionRepository;
 import com.careercompass.coding.TestCase;
 import com.careercompass.coding.TestCaseRepository;
 import com.careercompass.common.exception.ResourceNotFoundException;
+import com.careercompass.config.CacheConfig;
+import com.careercompass.progress.ProgressService;
+import com.careercompass.progress.dto.ResultsProgressResponse;
+import com.careercompass.roadmap.PracticeProgressRepository;
+import com.careercompass.roadmap.RoadmapRepository;
 import com.careercompass.skillgap.ReadinessResult;
 import com.careercompass.skillgap.ReadinessResultRepository;
 import com.careercompass.skillgap.ReadinessStatus;
 import com.careercompass.user.Role;
+import com.careercompass.user.User;
 import com.careercompass.user.UserRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -40,7 +50,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -63,6 +75,11 @@ public class AdminService {
     private final AssessmentViolationRepository assessmentViolationRepository;
     private final TopicRepository topicRepository;
     private final AssessmentSettingsService assessmentSettingsService;
+    private final RoadmapRepository roadmapRepository;
+    private final PracticeProgressRepository practiceProgressRepository;
+    private final UserCareerProfileRepository userCareerProfileRepository;
+    private final UserTargetTechnologyRepository userTargetTechnologyRepository;
+    private final ProgressService progressService;
 
     @Transactional(readOnly = true)
     public AdminDashboardResponse getDashboardSummary() {
@@ -348,6 +365,7 @@ public class AdminService {
 
         return new AdminStudentReportDto(
                 assessment.getAssessmentId(),
+                assessment.getUser().getUserId(),
                 assessment.getUser().getFullName(),
                 assessment.getUser().getEmail(),
                 assessment.getCareer().getCareerName(),
@@ -408,5 +426,87 @@ public class AdminService {
             return "On Track";
         }
         return "Needs Practice";
+    }
+
+    @Transactional(readOnly = true)
+    public List<AdminStudentItemDto> getStudents() {
+        return userRepository.findByRoleOrderByCreatedAtDesc(Role.STUDENT).stream()
+                .map(user -> {
+                    String careerName = userCareerProfileRepository
+                            .findByUser_UserIdAndPrimaryTrue(user.getUserId())
+                            .map(p -> p.getCareer().getCareerName())
+                            .orElse("Not onboarded");
+                    int assessmentCount = assessmentRepository
+                            .findByUser_UserIdOrderByStartedAtAsc(user.getUserId())
+                            .size();
+                    return new AdminStudentItemDto(
+                            user.getUserId(),
+                            user.getFullName(),
+                            user.getEmail(),
+                            user.getPrnRollNo(),
+                            careerName,
+                            assessmentCount,
+                            user.getCreatedAt());
+                })
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public AdminStudentDetailResponse getStudentDetail(UUID userId) {
+        User user = findStudentOrThrow(userId);
+        ResultsProgressResponse progress = progressService.getResultsProgress(user.getUserId());
+        List<AdminViolationItemDto> violations =
+                assessmentViolationRepository
+                        .findByAssessment_User_UserIdOrderByLoggedAtDesc(user.getUserId())
+                        .stream()
+                        .map(this::toViolationDto)
+                        .toList();
+
+        return new AdminStudentDetailResponse(
+                user.getUserId(),
+                user.getFullName(),
+                user.getEmail(),
+                user.getPrnRollNo(),
+                progress.careerName(),
+                user.getCreatedAt(),
+                progress.baselineScore(),
+                progress.latestScore(),
+                progress.scoreDelta(),
+                progress.overallReadiness(),
+                progress.readinessStatus(),
+                progress.roadmapCompletedTasks(),
+                progress.roadmapTotalTasks(),
+                progress.roadmapCompletionPercentage(),
+                progress.attempts(),
+                progress.topicProgress(),
+                violations);
+    }
+
+    @CacheEvict(cacheNames = CacheConfig.DASHBOARD_CACHE, key = "#userId")
+    @Transactional
+    public void resetStudentProgress(UUID userId) {
+        User user = findStudentOrThrow(userId);
+        practiceProgressRepository.deleteByUserId(user.getUserId());
+        roadmapRepository.deleteByUserId(user.getUserId());
+        assessmentRepository.deleteByUserId(user.getUserId());
+        userTargetTechnologyRepository.deleteByUser_UserId(user.getUserId());
+        userCareerProfileRepository.deleteByUser_UserId(user.getUserId());
+    }
+
+    @CacheEvict(cacheNames = CacheConfig.DASHBOARD_CACHE, key = "#userId")
+    @Transactional
+    public void deleteStudent(UUID userId) {
+        User user = findStudentOrThrow(userId);
+        userRepository.delete(user);
+    }
+
+    private User findStudentOrThrow(UUID userId) {
+        User user = userRepository
+                .findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        if (user.getRole() != Role.STUDENT) {
+            throw new IllegalArgumentException("Only student accounts can be reset or deleted");
+        }
+        return user;
     }
 }

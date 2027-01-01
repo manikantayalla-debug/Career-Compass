@@ -1126,6 +1126,25 @@
   background: var(--cc-bg);
 }
 
+.cc-btn--danger {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.cc-btn--danger:hover:not(:disabled) {
+  background: #b91c1c;
+}
+
+.cc-btn--danger-outline {
+  background: var(--cc-surface);
+  border: 1px solid rgba(220, 38, 38, 0.35);
+  color: var(--cc-red-text);
+}
+
+.cc-btn--danger-outline:hover:not(:disabled) {
+  background: var(--cc-red-bg);
+}
+
 .cc-btn--disabled {
   background: var(--cc-pill-grey-bg-2);
   color: var(--cc-muted);
