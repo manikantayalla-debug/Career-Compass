@@ -9,10 +9,11 @@ An AI-driven technical assessment and personalized career readiness platform dev
 **Career Compass** evaluates students' technical readiness for industry roles through:
 
 - **Career & Technology Onboarding** — Students choose a target career track and technologies.
-- **MCQ & Coding Assessments** — Timed 20-minute MCQ round + LeetCode-style Coding round powered by Monaco Editor and a local Piston Docker sandbox (`Python 3.10`, `JavaScript 18`, `Java 15`).
-- **Anti-Cheat Proctoring** — Fullscreen enforcement with a 10-second rejoin countdown, tab-switch / blur detection, optional screen-share monitoring, strike counter, and violation logging.
-- **Skill Gap & Readiness Scoring** — Deterministic topic-level evaluation (`40%` MCQ + `60%` Coding) classifying topics as `WEAK`, `AVERAGE`, or `STRONG`, and computing overall readiness (`READY`, `ALMOST_READY`, `NOT_READY`).
-- **Personalized Learning Roadmaps & Reassessment** *(Upcoming)* — AI-synthesized study plans, targeted practice tasks, and progress tracking.
+- **MCQ & Coding Assessments** — Timed MCQ & LeetCode-style Coding rounds (configurable `5–180` min limits) powered by Monaco Editor and a local Piston Docker sandbox (`Python 3.10`, `JavaScript 18`, `Java 15`).
+- **Anti-Cheat Proctoring** — Fullscreen & entire-screen share enforcement with a 10-second rejoin countdown, tab-switch / blur detection, strike counter, violation logging, and delayed monitor snapshot capture.
+- **Skill Gap & Readiness Scoring** — Deterministic topic-level evaluation (`40%` MCQ + `60%` Coding) classifying topics as `WEAK`, `AVERAGE`, or `STRONG`, and computing overall readiness (`READY`, `ALMOST_READY`, `NOT_READY`), gated until both MCQ and Coding finish.
+- **Personalized Learning Roadmaps & Practice** — Gemini AI-synthesized study plans, stepping-stone coding practice tasks, MCQ drills, and task completion tracking.
+- **Reassessment, Progress & Admin Portal** — Roadmap-gated reassessment flow, attempt history & score deltas, admin question bank & time-limit management, student detail drill-down, proctoring snapshot viewer, and student reset/delete controls.
 
 ---
 
@@ -34,8 +35,8 @@ An AI-driven technical assessment and personalized career readiness platform dev
 | **3. MCQ Assessment & Proctoring** | Timed MCQ round, anti-cheat strikes, screen-share & fullscreen guard | ✅ Implemented |
 | **4. Coding Assessment** | Split-pane Monaco IDE, sample & hidden test cases via Piston | ✅ Implemented |
 | **5. Skill Gap & Live Dashboard** | `skill_gaps` & `readiness_results` scoring, live Dashboard & Skill Gap UI | ✅ Implemented |
-| **6. Personalized Roadmap** | AI-generated study roadmap, tasks, and learning resources | 🔜 Next |
-| **7. Practice, Reassessment & Admin** | Live practice tracking, reassessment gating, admin analytics | 🔜 Planned |
+| **6. Personalized Roadmap** | AI-generated study roadmap, stepping-stone coding tasks, MCQ drills | ✅ Implemented |
+| **7. Practice, Reassessment & Admin** | Reassessment gating, progress tracking, admin CRUD, reports, snapshots & student reset/delete | ✅ Implemented |
 
 ---
 
