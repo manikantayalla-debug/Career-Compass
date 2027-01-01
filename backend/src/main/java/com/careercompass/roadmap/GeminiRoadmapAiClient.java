@@ -250,7 +250,7 @@ public class GeminiRoadmapAiClient implements RoadmapAiClient {
                     4. Provide driverCode for python, javascript, and java. Each driverCode value MUST contain the exact literal placeholder `{{USER_CODE}}`, read raw stdin (`sys.stdin.read()` / `fs.readFileSync(0,'utf8')` / `java.util.Scanner`), parse inputData, call the starterCode function/method, and print the exact expectedOutput to stdout.
                        - For driverCode.java, include `import java.util.*;`, then `{{USER_CODE}}`, then `public class Main { public static void main(String[] args) { ... } }` calling `new Solution().<methodName>(...)`.
                     5. Provide referenceSolutionPython containing ONLY the completed Python function matching starterCode.python's exact signature (no stdin reading, no print). It will be combined with driverCode.python via `{{USER_CODE}}` to verify all test cases.
-                    6. Provide exactly 3 sampleTestCases and 3 hiddenTestCases (edge cases like empty/min/max/duplicates). Every expectedOutput MUST match what driverCode.python + referenceSolutionPython prints to stdout for that inputData.
+                    6. Provide exactly 3 sampleTestCases and 3 hiddenTestCases (edge cases like empty/min/max/duplicates). Use clean, unambiguous whitespace/newline-delimited raw stdin in `inputData` (parsed identically by all 3 `driverCode` harnesses) and exact `expectedOutput` (no extra surrounding quotes or trailing whitespace). Every expectedOutput MUST match what driverCode.python + referenceSolutionPython prints to stdout for that inputData.
                     """
                             .formatted(technologyName, topicName, taskFocus != null ? taskFocus : topicName, excluded);
 

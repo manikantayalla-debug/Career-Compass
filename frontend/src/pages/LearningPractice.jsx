@@ -196,6 +196,21 @@ export default function LearningPractice() {
       setCodingLang(initialLang)
       setCodingCode(starter[initialLang] || '')
       setCodingModal({ taskId, problem: data })
+      if (data?.title) {
+        setRoadmap((prev) =>
+          prev
+            ? {
+                ...prev,
+                topics: (prev.topics || []).map((topic) => ({
+                  ...topic,
+                  tasks: (topic.tasks || []).map((t) =>
+                    t.taskId === taskId ? { ...t, title: data.title } : t
+                  ),
+                })),
+              }
+            : prev
+        )
+      }
     } catch (err) {
       setError(err.message || 'Unable to load coding problem')
     }
@@ -983,11 +998,53 @@ export default function LearningPractice() {
                         key={r.caseNumber}
                         style={{
                           fontSize: 12,
+                          padding: '6px 8px',
+                          borderRadius: 6,
+                          background: r.passed ? '#f0fdf4' : '#fef2f2',
+                          border: `1px solid ${r.passed ? '#bbf7d0' : '#fecaca'}`,
                           color: r.passed ? '#15803d' : '#b91c1c',
                         }}
                       >
-                        Case {r.caseNumber}: {r.status}
-                        {!r.passed && r.stderr ? ` — ${r.stderr}` : ''}
+                        <div style={{ fontWeight: 600 }}>
+                          Case {r.caseNumber}
+                          {r.hidden ? ' (Hidden)' : ''}: {r.status}
+                        </div>
+                        {!r.hidden && (
+                          <div
+                            style={{
+                              marginTop: 4,
+                              color: '#334155',
+                              fontFamily: 'monospace',
+                              whiteSpace: 'pre-wrap',
+                              wordBreak: 'break-word',
+                            }}
+                          >
+                            <div>
+                              <strong>Input:</strong> {r.inputData ?? ''}
+                            </div>
+                            <div>
+                              <strong>Expected:</strong> {r.expectedOutput ?? ''}
+                            </div>
+                            <div>
+                              <strong>Your Output:</strong>{' '}
+                              {r.actualOutput && r.actualOutput.length > 0
+                                ? r.actualOutput
+                                : '(empty)'}
+                            </div>
+                          </div>
+                        )}
+                        {!r.passed && r.stderr && (
+                          <div
+                            style={{
+                              marginTop: 4,
+                              fontFamily: 'monospace',
+                              whiteSpace: 'pre-wrap',
+                              wordBreak: 'break-word',
+                            }}
+                          >
+                            <strong>Error:</strong> {r.stderr}
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>

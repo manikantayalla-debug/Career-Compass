@@ -618,7 +618,6 @@ class RoadmapServiceTest {
         when(roadmapTaskRepository.findByIdAndUserId(99L, userId)).thenReturn(Optional.of(task));
         when(assessmentQuestionRepository.findCodingQuestionsByAssessmentId(assessmentId))
                 .thenReturn(List.of());
-        when(codingQuestionRepository.findPracticePoolByTopicId(1000L)).thenReturn(List.of());
         when(roadmapAiClient.generatePracticeCoding(any(), any(), any(), any())).thenReturn(Optional.of(aiCoding));
         when(codingService.verifyTestCasesWithPython(any(), any(), any())).thenAnswer(inv -> inv.getArgument(2));
 

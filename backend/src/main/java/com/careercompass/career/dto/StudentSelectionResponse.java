@@ -8,9 +8,10 @@ public record StudentSelectionResponse(
         String careerName,
         CareerType careerType,
         List<TechnologyDto> selectedTechnologies,
-        boolean onboardingComplete) {
+        boolean onboardingComplete,
+        boolean locked) {
 
     public static StudentSelectionResponse incomplete() {
-        return new StudentSelectionResponse(null, null, null, List.of(), false);
+        return new StudentSelectionResponse(null, null, null, List.of(), false, false);
     }
 }
