@@ -6,6 +6,9 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface AssessmentRepository extends JpaRepository<Assessment, UUID> {
 
@@ -25,4 +28,8 @@ public interface AssessmentRepository extends JpaRepository<Assessment, UUID> {
 
     @EntityGraph(attributePaths = {"user", "career"})
     List<Assessment> findAllByStatusInOrderByCompletedAtDesc(Collection<AssessmentStatus> statuses);
+
+    @Modifying
+    @Query("delete from Assessment a where a.user.userId = :userId")
+    void deleteByUserId(@Param("userId") UUID userId);
 }

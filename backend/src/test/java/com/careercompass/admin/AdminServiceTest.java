@@ -2,8 +2,10 @@ package com.careercompass.admin;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.careercompass.admin.dto.AdminCodingItemDto;
@@ -11,6 +13,8 @@ import com.careercompass.admin.dto.AdminContentResponse;
 import com.careercompass.admin.dto.AdminDashboardResponse;
 import com.careercompass.admin.dto.AdminMcqItemDto;
 import com.careercompass.admin.dto.AdminReportsResponse;
+import com.careercompass.admin.dto.AdminStudentDetailResponse;
+import com.careercompass.admin.dto.AdminStudentItemDto;
 import com.careercompass.admin.dto.AdminTestCaseDto;
 import com.careercompass.admin.dto.AssessmentTimeLimitsDto;
 import com.careercompass.admin.dto.SaveCodingQuestionRequest;
@@ -32,9 +36,15 @@ import com.careercompass.career.Skill;
 import com.careercompass.career.Technology;
 import com.careercompass.career.Topic;
 import com.careercompass.career.TopicRepository;
+import com.careercompass.career.UserCareerProfileRepository;
+import com.careercompass.career.UserTargetTechnologyRepository;
 import com.careercompass.coding.CodingQuestion;
 import com.careercompass.coding.CodingQuestionRepository;
 import com.careercompass.coding.TestCaseRepository;
+import com.careercompass.progress.ProgressService;
+import com.careercompass.progress.dto.ResultsProgressResponse;
+import com.careercompass.roadmap.PracticeProgressRepository;
+import com.careercompass.roadmap.RoadmapRepository;
 import com.careercompass.skillgap.ReadinessResult;
 import com.careercompass.skillgap.ReadinessResultRepository;
 import com.careercompass.skillgap.ReadinessStatus;
@@ -84,6 +94,21 @@ class AdminServiceTest {
 
     @Mock
     private AssessmentSettingsService assessmentSettingsService;
+
+    @Mock
+    private RoadmapRepository roadmapRepository;
+
+    @Mock
+    private PracticeProgressRepository practiceProgressRepository;
+
+    @Mock
+    private UserCareerProfileRepository userCareerProfileRepository;
+
+    @Mock
+    private UserTargetTechnologyRepository userTargetTechnologyRepository;
+
+    @Mock
+    private ProgressService progressService;
 
     @InjectMocks
     private AdminService adminService;
@@ -306,6 +331,103 @@ class AdminServiceTest {
         assertEquals("Sum Array", created.title());
         assertEquals(1, created.testCases().size());
         assertFalse(created.testCases().get(0).hidden());
+    }
+
+    @Test
+    void getStudents_returnsStudentSummaries() {
+        UUID studentId = UUID.randomUUID();
+        User student = User.builder()
+                .userId(studentId)
+                .fullName("Aniket")
+                .email("aniket@imcc.edu")
+                .prnRollNo("PRN101")
+                .role(Role.STUDENT)
+                .build();
+
+        when(userRepository.findByRoleOrderByCreatedAtDesc(Role.STUDENT)).thenReturn(List.of(student));
+        when(userCareerProfileRepository.findByUser_UserIdAndPrimaryTrue(studentId))
+                .thenReturn(Optional.empty());
+        when(assessmentRepository.findByUser_UserIdOrderByStartedAtAsc(studentId))
+                .thenReturn(List.of());
+
+        List<AdminStudentItemDto> students = adminService.getStudents();
+
+        assertEquals(1, students.size());
+        assertEquals("aniket@imcc.edu", students.get(0).email());
+        assertEquals("Not onboarded", students.get(0).careerName());
+    }
+
+    @Test
+    void resetStudentProgress_deletesProgressAndOnboarding() {
+        UUID studentId = UUID.randomUUID();
+        User student = User.builder().userId(studentId).role(Role.STUDENT).build();
+        when(userRepository.findById(studentId)).thenReturn(Optional.of(student));
+
+        adminService.resetStudentProgress(studentId);
+
+        verify(practiceProgressRepository).deleteByUserId(studentId);
+        verify(roadmapRepository).deleteByUserId(studentId);
+        verify(assessmentRepository).deleteByUserId(studentId);
+        verify(userTargetTechnologyRepository).deleteByUser_UserId(studentId);
+        verify(userCareerProfileRepository).deleteByUser_UserId(studentId);
+    }
+
+    @Test
+    void deleteStudent_rejectsNonStudentAccount() {
+        UUID adminId = UUID.randomUUID();
+        User admin = User.builder().userId(adminId).role(Role.ADMIN).build();
+        when(userRepository.findById(adminId)).thenReturn(Optional.of(admin));
+
+        assertThrows(IllegalArgumentException.class, () -> adminService.deleteStudent(adminId));
+    }
+
+    @Test
+    void deleteStudent_deletesStudentAccount() {
+        UUID studentId = UUID.randomUUID();
+        User student = User.builder().userId(studentId).role(Role.STUDENT).build();
+        when(userRepository.findById(studentId)).thenReturn(Optional.of(student));
+
+        adminService.deleteStudent(studentId);
+
+        verify(userRepository).delete(student);
+    }
+
+    @Test
+    void getStudentDetail_returnsProgressAndViolations() {
+        UUID studentId = UUID.randomUUID();
+        User student = User.builder()
+                .userId(studentId)
+                .fullName("Aniket")
+                .email("aniket@imcc.edu")
+                .prnRollNo("PRN101")
+                .role(Role.STUDENT)
+                .build();
+        when(userRepository.findById(studentId)).thenReturn(Optional.of(student));
+        when(progressService.getResultsProgress(studentId))
+                .thenReturn(new ResultsProgressResponse(
+                        "Aniket",
+                        "aniket@imcc.edu",
+                        "Backend Engineer",
+                        true,
+                        new BigDecimal("60.00"),
+                        new BigDecimal("78.00"),
+                        new BigDecimal("18.00"),
+                        new BigDecimal("78.00"),
+                        ReadinessStatus.ALMOST_READY,
+                        4,
+                        8,
+                        50,
+                        List.of(),
+                        List.of()));
+        when(assessmentViolationRepository.findByAssessment_User_UserIdOrderByLoggedAtDesc(studentId))
+                .thenReturn(List.of());
+
+        AdminStudentDetailResponse detail = adminService.getStudentDetail(studentId);
+
+        assertEquals(studentId, detail.userId());
+        assertEquals("Backend Engineer", detail.careerName());
+        assertEquals(50, detail.roadmapCompletionPercentage());
+        assertEquals(0, detail.violations().size());
     }
 
     private Topic buildTopic(String techName, String topicName) {
