@@ -378,7 +378,9 @@ public class RoadmapService {
                 .findByIdAndUserId(taskId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Roadmap task not found"));
 
-        if (task.getCodingQuestion() != null && !task.getCodingQuestion().isActive()) {
+        if (task.getCodingQuestion() != null
+                && !task.getCodingQuestion().isActive()
+                && hasLeetCodeDriver(task.getCodingQuestion())) {
             return codingService.getPracticeProblem(task.getCodingQuestion().getCodingId());
         }
 
@@ -400,6 +402,7 @@ public class RoadmapService {
         List<CodingQuestion> pooledCoding =
                 codingQuestionRepository.findPracticePoolByTopicId(topic.getTopicId()).stream()
                         .filter(cq -> !assessmentCodingIds.contains(cq.getCodingId()))
+                        .filter(this::hasLeetCodeDriver)
                         .toList();
         if (!pooledCoding.isEmpty()) {
             CodingQuestion reused = pooledCoding.get(0);
@@ -473,6 +476,10 @@ public class RoadmapService {
 
         Long codingId = resolveCodingIdForTask(task);
         return codingService.getPracticeProblem(codingId);
+    }
+
+    private boolean hasLeetCodeDriver(CodingQuestion cq) {
+        return cq != null && cq.getStarterCode() != null && cq.getStarterCode().containsKey("__driver_python");
     }
 
     @CacheEvict(cacheNames = CacheConfig.DASHBOARD_CACHE, key = "#userId")
