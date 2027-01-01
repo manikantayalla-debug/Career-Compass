@@ -76,6 +76,11 @@ export default function useProctoring({
       const token = localStorage.getItem('cc_token')
       if (!token) return
 
+      // Wait briefly so the OS/browser finishes exiting fullscreen or painting
+      // the newly focused tab/background window before grabbing the frame.
+      await new Promise((resolve) => window.setTimeout(resolve, 350))
+      if (stoppedRef.current) return
+
       const snapshotData = captureSnapshot()
       try {
         const res = await fetch(`/api/assessments/${assessmentId}/violations`, {
