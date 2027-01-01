@@ -9,8 +9,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.careercompass.assessment.Assessment;
+import com.careercompass.assessment.AssessmentRepository;
 import com.careercompass.career.dto.CareerSelectionRequest;
 import com.careercompass.career.dto.StudentSelectionResponse;
+import com.careercompass.roadmap.PracticeProgressRepository;
+import com.careercompass.roadmap.RoadmapRepository;
 import com.careercompass.user.Role;
 import com.careercompass.user.User;
 import com.careercompass.user.UserRepository;
@@ -40,6 +44,15 @@ class CareerServiceTest {
 
     @Mock
     private UserRepository userRepository;
+
+    @Mock
+    private AssessmentRepository assessmentRepository;
+
+    @Mock
+    private PracticeProgressRepository practiceProgressRepository;
+
+    @Mock
+    private RoadmapRepository roadmapRepository;
 
     @InjectMocks
     private CareerService careerService;
@@ -113,5 +126,34 @@ class CareerServiceTest {
         assertThrows(
                 IllegalArgumentException.class,
                 () -> careerService.saveStudentSelection(userId, new CareerSelectionRequest(1L, List.of(10L, 99L))));
+    }
+
+    @Test
+    void saveStudentSelection_throwsWhenAssessmentAlreadyStarted() {
+        UUID userId = UUID.randomUUID();
+        when(assessmentRepository.findFirstByUser_UserIdOrderByStartedAtDesc(userId))
+                .thenReturn(Optional.of(Assessment.builder().build()));
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> careerService.saveStudentSelection(userId, new CareerSelectionRequest(1L, List.of(10L))));
+    }
+
+    @Test
+    void resetStudentSelection_clearsProgressAndReturnsIncomplete() {
+        UUID userId = UUID.randomUUID();
+        User user = User.builder().userId(userId).build();
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+
+        StudentSelectionResponse response = careerService.resetStudentSelection(userId);
+
+        assertFalse(response.onboardingComplete());
+        assertFalse(response.locked());
+        assertNull(response.careerId());
+        verify(practiceProgressRepository).deleteByUserId(userId);
+        verify(roadmapRepository).deleteByUserId(userId);
+        verify(assessmentRepository).deleteByUserId(userId);
+        verify(userTargetTechnologyRepository).deleteByUser_UserId(userId);
+        verify(userCareerProfileRepository).deleteByUser_UserId(userId);
     }
 }

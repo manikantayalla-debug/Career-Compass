@@ -60,6 +60,7 @@ public class AssessmentService {
 
     @Caching(
             evict = {
+                @CacheEvict(cacheNames = CacheConfig.USER_SELECTION_CACHE, key = "#userId"),
                 @CacheEvict(cacheNames = CacheConfig.DASHBOARD_CACHE, key = "#userId"),
                 @CacheEvict(cacheNames = CacheConfig.SKILL_GAP_SUMMARY_CACHE, key = "#userId")
             })
@@ -70,6 +71,7 @@ public class AssessmentService {
 
     @Caching(
             evict = {
+                @CacheEvict(cacheNames = CacheConfig.USER_SELECTION_CACHE, key = "#userId"),
                 @CacheEvict(cacheNames = CacheConfig.DASHBOARD_CACHE, key = "#userId"),
                 @CacheEvict(cacheNames = CacheConfig.SKILL_GAP_SUMMARY_CACHE, key = "#userId")
             })

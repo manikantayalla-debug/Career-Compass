@@ -1,11 +1,14 @@
 package com.careercompass.career;
 
+import com.careercompass.assessment.AssessmentRepository;
 import com.careercompass.career.dto.CareerOptionDto;
 import com.careercompass.career.dto.CareerSelectionRequest;
 import com.careercompass.career.dto.StudentSelectionResponse;
 import com.careercompass.career.dto.TechnologyDto;
 import com.careercompass.common.exception.ResourceNotFoundException;
 import com.careercompass.config.CacheConfig;
+import com.careercompass.roadmap.PracticeProgressRepository;
+import com.careercompass.roadmap.RoadmapRepository;
 import com.careercompass.user.User;
 import com.careercompass.user.UserRepository;
 import java.util.LinkedHashMap;
@@ -29,6 +32,9 @@ public class CareerService {
     private final UserCareerProfileRepository userCareerProfileRepository;
     private final UserTargetTechnologyRepository userTargetTechnologyRepository;
     private final UserRepository userRepository;
+    private final AssessmentRepository assessmentRepository;
+    private final PracticeProgressRepository practiceProgressRepository;
+    private final RoadmapRepository roadmapRepository;
 
     @Cacheable(cacheNames = CacheConfig.CAREERS_CACHE, key = "'all'")
     @Transactional(readOnly = true)
@@ -49,6 +55,9 @@ public class CareerService {
     @Cacheable(cacheNames = CacheConfig.USER_SELECTION_CACHE, key = "#userId")
     @Transactional(readOnly = true)
     public StudentSelectionResponse getStudentSelection(UUID userId) {
+        boolean locked = assessmentRepository
+                .findFirstByUser_UserIdOrderByStartedAtDesc(userId)
+                .isPresent();
         return userCareerProfileRepository
                 .findByUser_UserIdAndPrimaryTrue(userId)
                 .map(profile -> {
@@ -62,7 +71,8 @@ public class CareerService {
                             career.getCareerName(),
                             career.getCareerType(),
                             techs,
-                            !techs.isEmpty());
+                            !techs.isEmpty(),
+                            locked);
                 })
                 .orElseGet(StudentSelectionResponse::incomplete);
     }
@@ -75,6 +85,12 @@ public class CareerService {
             })
     @Transactional
     public StudentSelectionResponse saveStudentSelection(UUID userId, CareerSelectionRequest request) {
+        if (assessmentRepository
+                .findFirstByUser_UserIdOrderByStartedAtDesc(userId)
+                .isPresent()) {
+            throw new IllegalArgumentException(
+                    "Career selection is locked after starting an assessment. Reset your career track first to switch.");
+        }
         User user = userRepository.findById(userId).orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
         Career career = careerRepository
@@ -112,6 +128,23 @@ public class CareerService {
         List<TechnologyDto> techDtos =
                 technologies.stream().map(TechnologyDto::from).toList();
         return new StudentSelectionResponse(
-                career.getCareerId(), career.getCareerName(), career.getCareerType(), techDtos, true);
+                career.getCareerId(), career.getCareerName(), career.getCareerType(), techDtos, true, false);
+    }
+
+    @Caching(
+            evict = {
+                @CacheEvict(cacheNames = CacheConfig.USER_SELECTION_CACHE, key = "#userId"),
+                @CacheEvict(cacheNames = CacheConfig.DASHBOARD_CACHE, key = "#userId"),
+                @CacheEvict(cacheNames = CacheConfig.SKILL_GAP_SUMMARY_CACHE, key = "#userId")
+            })
+    @Transactional
+    public StudentSelectionResponse resetStudentSelection(UUID userId) {
+        User user = userRepository.findById(userId).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        practiceProgressRepository.deleteByUserId(user.getUserId());
+        roadmapRepository.deleteByUserId(user.getUserId());
+        assessmentRepository.deleteByUserId(user.getUserId());
+        userTargetTechnologyRepository.deleteByUser_UserId(user.getUserId());
+        userCareerProfileRepository.deleteByUser_UserId(user.getUserId());
+        return StudentSelectionResponse.incomplete();
     }
 }

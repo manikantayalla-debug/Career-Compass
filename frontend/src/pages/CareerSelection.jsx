@@ -13,6 +13,9 @@ export default function CareerSelection() {
   const [onboardingComplete, setOnboardingComplete] = useState(
     localStorage.getItem('cc_onboarding_complete') === 'true'
   )
+  const [locked, setLocked] = useState(false)
+  const [showResetConfirm, setShowResetConfirm] = useState(false)
+  const [resetting, setResetting] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(location.state?.onboardingNotice || '')
@@ -53,6 +56,7 @@ export default function CareerSelection() {
         if (existing?.onboardingComplete && existing.careerId) {
           localStorage.setItem('cc_onboarding_complete', 'true')
           setOnboardingComplete(true)
+          setLocked(Boolean(existing.locked))
           setSelectedCareerId(existing.careerId)
           setSelectedTechIds(
             existing.selectedTechnologies?.map((t) => t.id) || []
@@ -60,6 +64,7 @@ export default function CareerSelection() {
         } else if (careerList.length > 0) {
           localStorage.setItem('cc_onboarding_complete', 'false')
           setOnboardingComplete(false)
+          setLocked(false)
           setSelectedCareerId(careerList[0].id)
           setSelectedTechIds(
             careerList[0].technologies.slice(0, 2).map((t) => t.id)
@@ -86,17 +91,52 @@ export default function CareerSelection() {
     careers.find((career) => career.id === selectedCareerId) || careers[0]
 
   function handleCareerSelect(career) {
+    if (locked) return
     setError('')
     setSelectedCareerId(career.id)
     setSelectedTechIds(career.technologies.slice(0, 2).map((t) => t.id))
   }
 
   function handleTechToggle(techId) {
+    if (locked) return
     setError('')
     if (selectedTechIds.includes(techId)) {
       setSelectedTechIds(selectedTechIds.filter((id) => id !== techId))
     } else {
       setSelectedTechIds([...selectedTechIds, techId])
+    }
+  }
+
+  async function handleResetCareer() {
+    const token = localStorage.getItem('cc_token')
+    if (!token) {
+      navigate('/login', { replace: true })
+      return
+    }
+    setResetting(true)
+    setError('')
+    try {
+      const res = await fetch('/api/careers/selection', {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        setError(data.message || 'Unable to reset career track')
+        return
+      }
+      localStorage.setItem('cc_onboarding_complete', 'false')
+      setOnboardingComplete(false)
+      setLocked(false)
+      setShowResetConfirm(false)
+      if (careers.length > 0) {
+        setSelectedCareerId(careers[0].id)
+        setSelectedTechIds(careers[0].technologies.slice(0, 2).map((t) => t.id))
+      }
+    } catch {
+      setError('Unable to reach server. Please try again.')
+    } finally {
+      setResetting(false)
     }
   }
 
@@ -183,8 +223,45 @@ export default function CareerSelection() {
                 assessment.
               </p>
             </div>
-            <StatusBadge tone="blue">{currentCareer.careerType}</StatusBadge>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              {locked && <StatusBadge tone="amber">Career Locked</StatusBadge>}
+              <StatusBadge tone="blue">{currentCareer.careerType}</StatusBadge>
+            </div>
           </section>
+
+          {locked && (
+            <section
+              className="cc-card"
+              style={{
+                padding: '14px 18px',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 12,
+                background: '#fffbeb',
+                borderColor: '#fde68a',
+              }}
+            >
+              <p style={{ fontSize: 13, color: '#92400e', margin: 0 }}>
+                Your career track and technologies are locked because you have
+                already started an assessment. Reset your career track to switch
+                paths and start fresh.
+              </p>
+              <button
+                type="button"
+                className="cc-btn cc-btn--sm cc-btn--outline"
+                disabled={resetting}
+                onClick={() => setShowResetConfirm(true)}
+                style={{
+                  borderColor: '#f59e0b',
+                  color: '#92400e',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                Reset Career Track
+              </button>
+            </section>
+          )}
 
           <section
             style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
@@ -198,8 +275,10 @@ export default function CareerSelection() {
                   <button
                     key={career.id}
                     type="button"
+                    disabled={locked}
                     onClick={() => handleCareerSelect(career)}
                     className={`career-option-card${isSelected ? ' selected' : ''}`}
+                    style={locked ? { opacity: isSelected ? 1 : 0.6, cursor: 'not-allowed' } : undefined}
                   >
                     <div
                       style={{
@@ -273,8 +352,10 @@ export default function CareerSelection() {
                   <button
                     key={tech.id}
                     type="button"
+                    disabled={locked}
                     onClick={() => handleTechToggle(tech.id)}
                     className={`cc-btn cc-btn--sm ${isActive ? 'cc-btn--blue' : 'cc-btn--outline'}`}
+                    style={locked ? { cursor: 'not-allowed', opacity: isActive ? 1 : 0.6 } : undefined}
                   >
                     {tech.name}
                   </button>
@@ -312,16 +393,65 @@ export default function CareerSelection() {
               >
                 Back to Dashboard
               </button>
-              <button
-                type="button"
-                className="cc-btn cc-btn--navy cc-btn--reactive"
-                disabled={saving}
-                onClick={handleSaveAndStart}
-              >
-                {saving ? 'Saving...' : 'Save & Start Assessment'}
-              </button>
+              {locked ? (
+                <button
+                  type="button"
+                  className="cc-btn cc-btn--navy cc-btn--reactive"
+                  onClick={() => navigate('/assessment/mcq')}
+                >
+                  Go to Assessment
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="cc-btn cc-btn--navy cc-btn--reactive"
+                  disabled={saving}
+                  onClick={handleSaveAndStart}
+                >
+                  {saving ? 'Saving...' : 'Save & Start Assessment'}
+                </button>
+              )}
             </div>
           </section>
+
+          {showResetConfirm && (
+            <div className="cc-modal-backdrop" role="dialog" aria-modal="true">
+              <div className="cc-modal" style={{ maxWidth: 460 }}>
+                <h3 className="cc-section-title" style={{ marginBottom: 8 }}>
+                  Reset Career Track?
+                </h3>
+                <p className="portal-subtitle" style={{ marginBottom: 16 }}>
+                  Resetting your career track will clear your current
+                  assessment attempts, skill gap analysis, and personalized
+                  roadmap so you can choose a new career and start fresh.
+                </p>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'flex-end',
+                    gap: 10,
+                  }}
+                >
+                  <button
+                    type="button"
+                    className="cc-btn cc-btn--outline"
+                    disabled={resetting}
+                    onClick={() => setShowResetConfirm(false)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="cc-btn cc-btn--navy"
+                    disabled={resetting}
+                    onClick={handleResetCareer}
+                  >
+                    {resetting ? 'Resetting...' : 'Yes, Reset Career'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </>
       )}
     </PortalLayout>

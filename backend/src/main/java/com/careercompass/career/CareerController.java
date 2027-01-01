@@ -9,6 +9,7 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -37,5 +38,11 @@ public class CareerController {
     public ResponseEntity<StudentSelectionResponse> saveStudentSelection(
             @AuthenticationPrincipal CustomUserDetails principal, @Valid @RequestBody CareerSelectionRequest request) {
         return ResponseEntity.ok(careerService.saveStudentSelection(principal.getUserId(), request));
+    }
+
+    @DeleteMapping("/selection")
+    public ResponseEntity<StudentSelectionResponse> resetStudentSelection(
+            @AuthenticationPrincipal CustomUserDetails principal) {
+        return ResponseEntity.ok(careerService.resetStudentSelection(principal.getUserId()));
     }
 }
