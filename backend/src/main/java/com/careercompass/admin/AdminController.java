@@ -1,5 +1,6 @@
 package com.careercompass.admin;
 
+import com.careercompass.admin.dto.AddTechnologyRequest;
 import com.careercompass.admin.dto.AdminCodingItemDto;
 import com.careercompass.admin.dto.AdminContentResponse;
 import com.careercompass.admin.dto.AdminDashboardResponse;
@@ -8,8 +9,11 @@ import com.careercompass.admin.dto.AdminReportsResponse;
 import com.careercompass.admin.dto.AdminStudentDetailResponse;
 import com.careercompass.admin.dto.AdminStudentItemDto;
 import com.careercompass.admin.dto.AssessmentTimeLimitsDto;
+import com.careercompass.admin.dto.CreateCareerRequest;
 import com.careercompass.admin.dto.SaveCodingQuestionRequest;
 import com.careercompass.admin.dto.SaveMcqQuestionRequest;
+import com.careercompass.career.dto.CareerOptionDto;
+import com.careercompass.career.dto.TechnologyDto;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
@@ -41,6 +45,17 @@ public class AdminController {
     @GetMapping("/content")
     public ResponseEntity<AdminContentResponse> getContentSummary() {
         return ResponseEntity.ok(adminService.getContentSummary());
+    }
+
+    @PostMapping("/careers")
+    public ResponseEntity<CareerOptionDto> createCareerTrack(@Valid @RequestBody CreateCareerRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(adminService.createCareerTrack(request));
+    }
+
+    @PostMapping("/careers/{careerId}/technologies")
+    public ResponseEntity<TechnologyDto> addTechnologyToCareer(
+            @PathVariable Long careerId, @Valid @RequestBody AddTechnologyRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(adminService.addTechnologyToCareer(careerId, request));
     }
 
     @GetMapping("/reports")
@@ -75,6 +90,12 @@ public class AdminController {
         return ResponseEntity.ok(adminService.toggleMcqQuestion(questionId));
     }
 
+    @DeleteMapping("/questions/mcq/{questionId}")
+    public ResponseEntity<Void> deleteMcqQuestion(@PathVariable Long questionId) {
+        adminService.deleteMcqQuestion(questionId);
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/questions/coding")
     public ResponseEntity<AdminCodingItemDto> createCodingQuestion(
             @Valid @RequestBody SaveCodingQuestionRequest request) {
@@ -90,6 +111,12 @@ public class AdminController {
     @PatchMapping("/questions/coding/{codingId}/toggle")
     public ResponseEntity<AdminCodingItemDto> toggleCodingQuestion(@PathVariable Long codingId) {
         return ResponseEntity.ok(adminService.toggleCodingQuestion(codingId));
+    }
+
+    @DeleteMapping("/questions/coding/{codingId}")
+    public ResponseEntity<Void> deleteCodingQuestion(@PathVariable Long codingId) {
+        adminService.deleteCodingQuestion(codingId);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/users")
