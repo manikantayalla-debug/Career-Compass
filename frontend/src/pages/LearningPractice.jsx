@@ -1023,7 +1023,8 @@ export default function LearningPractice() {
                               <strong>Input:</strong> {r.inputData ?? ''}
                             </div>
                             <div>
-                              <strong>Expected:</strong> {r.expectedOutput ?? ''}
+                              <strong>Expected:</strong>{' '}
+                              {r.expectedOutput ?? ''}
                             </div>
                             <div>
                               <strong>Your Output:</strong>{' '}
