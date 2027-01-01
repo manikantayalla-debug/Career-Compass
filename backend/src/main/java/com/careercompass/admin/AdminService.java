@@ -456,9 +456,7 @@ public class AdminService {
         User user = findStudentOrThrow(userId);
         ResultsProgressResponse progress = progressService.getResultsProgress(user.getUserId());
         List<AdminViolationItemDto> violations =
-                assessmentViolationRepository
-                        .findByAssessment_User_UserIdOrderByLoggedAtDesc(user.getUserId())
-                        .stream()
+                assessmentViolationRepository.findByAssessment_User_UserIdOrderByLoggedAtDesc(user.getUserId()).stream()
                         .map(this::toViolationDto)
                         .toList();
 
@@ -501,9 +499,7 @@ public class AdminService {
     }
 
     private User findStudentOrThrow(UUID userId) {
-        User user = userRepository
-                .findById(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        User user = userRepository.findById(userId).orElseThrow(() -> new ResourceNotFoundException("User not found"));
         if (user.getRole() != Role.STUDENT) {
             throw new IllegalArgumentException("Only student accounts can be reset or deleted");
         }

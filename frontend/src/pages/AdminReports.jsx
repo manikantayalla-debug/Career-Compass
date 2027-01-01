@@ -255,7 +255,13 @@ export default function AdminReports() {
                     <h3 style={{ fontSize: 18, fontWeight: 700 }}>
                       {studentDetail.fullName}
                     </h3>
-                    <p style={{ fontSize: 13, color: 'var(--cc-muted)', marginTop: 2 }}>
+                    <p
+                      style={{
+                        fontSize: 13,
+                        color: 'var(--cc-muted)',
+                        marginTop: 2,
+                      }}
+                    >
                       {studentDetail.email}
                       {studentDetail.prnRollNo
                         ? ` · PRN: ${studentDetail.prnRollNo}`
@@ -289,7 +295,9 @@ export default function AdminReports() {
                     <div style={{ fontSize: 11, color: 'var(--cc-muted)' }}>
                       Baseline Score
                     </div>
-                    <div style={{ fontSize: 20, fontWeight: 700, marginTop: 2 }}>
+                    <div
+                      style={{ fontSize: 20, fontWeight: 700, marginTop: 2 }}
+                    >
                       {Math.round(Number(studentDetail.baselineScore ?? 0))}%
                     </div>
                   </div>
@@ -303,7 +311,9 @@ export default function AdminReports() {
                     <div style={{ fontSize: 11, color: 'var(--cc-muted)' }}>
                       Latest Score
                     </div>
-                    <div style={{ fontSize: 20, fontWeight: 700, marginTop: 2 }}>
+                    <div
+                      style={{ fontSize: 20, fontWeight: 700, marginTop: 2 }}
+                    >
                       {Math.round(Number(studentDetail.latestScore ?? 0))}%
                       {Number(studentDetail.scoreDelta ?? 0) !== 0 && (
                         <span
@@ -332,7 +342,9 @@ export default function AdminReports() {
                     <div style={{ fontSize: 11, color: 'var(--cc-muted)' }}>
                       Overall Readiness
                     </div>
-                    <div style={{ fontSize: 20, fontWeight: 700, marginTop: 2 }}>
+                    <div
+                      style={{ fontSize: 20, fontWeight: 700, marginTop: 2 }}
+                    >
                       {Math.round(Number(studentDetail.overallReadiness ?? 0))}%
                     </div>
                   </div>
@@ -346,7 +358,9 @@ export default function AdminReports() {
                     <div style={{ fontSize: 11, color: 'var(--cc-muted)' }}>
                       Roadmap Progress
                     </div>
-                    <div style={{ fontSize: 20, fontWeight: 700, marginTop: 2 }}>
+                    <div
+                      style={{ fontSize: 20, fontWeight: 700, marginTop: 2 }}
+                    >
                       {studentDetail.roadmapCompletedTasks}/
                       {studentDetail.roadmapTotalTasks}{' '}
                       <span style={{ fontSize: 12, color: 'var(--cc-muted)' }}>
@@ -357,7 +371,9 @@ export default function AdminReports() {
                 </div>
 
                 <div>
-                  <h4 style={{ fontSize: 14, fontWeight: 600, marginBottom: 8 }}>
+                  <h4
+                    style={{ fontSize: 14, fontWeight: 600, marginBottom: 8 }}
+                  >
                     Assessment Attempts ({studentDetail.attempts?.length ?? 0})
                   </h4>
                   {!studentDetail.attempts?.length ? (
@@ -417,7 +433,9 @@ export default function AdminReports() {
                 </div>
 
                 <div>
-                  <h4 style={{ fontSize: 14, fontWeight: 600, marginBottom: 8 }}>
+                  <h4
+                    style={{ fontSize: 14, fontWeight: 600, marginBottom: 8 }}
+                  >
                     Topic-Level Skill Gaps (
                     {studentDetail.topicProgress?.length ?? 0})
                   </h4>
@@ -481,7 +499,9 @@ export default function AdminReports() {
                 </div>
 
                 <div>
-                  <h4 style={{ fontSize: 14, fontWeight: 600, marginBottom: 8 }}>
+                  <h4
+                    style={{ fontSize: 14, fontWeight: 600, marginBottom: 8 }}
+                  >
                     Violation History ({studentDetail.violations?.length ?? 0})
                   </h4>
                   {!studentDetail.violations?.length ? (
@@ -717,7 +737,9 @@ export default function AdminReports() {
                         ({student.email})
                       </span>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <div
+                      style={{ display: 'flex', alignItems: 'center', gap: 8 }}
+                    >
                       <StatusBadge
                         tone={
                           student.status === 'Needs Practice' ? 'grey' : 'blue'
@@ -840,75 +862,81 @@ export default function AdminReports() {
           filteredViolations.length === 0 ? (
             <p className="portal-subtitle">No proctoring violations logged.</p>
           ) : (
-          <div style={{ display: 'grid', gap: 12 }}>
-            {filteredViolations.map((v) => (
-              <div
-                key={v.violationId}
-                style={{
-                  padding: 16,
-                  borderRadius: 8,
-                  border: '1px solid var(--cc-border)',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  flexWrap: 'wrap',
-                  gap: 12,
-                }}
-              >
-                <div>
-                  <div style={{ fontWeight: 600, fontSize: 14 }}>
-                    {v.studentName}{' '}
-                    <span style={{ fontSize: 12, color: 'var(--cc-muted)' }}>
-                      ({v.email})
-                    </span>
-                  </div>
-                  <div
-                    style={{
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      alignItems: 'center',
-                      gap: 8,
-                      marginTop: 6,
-                    }}
-                  >
-                    <span
+            <div style={{ display: 'grid', gap: 12 }}>
+              {filteredViolations.map((v) => (
+                <div
+                  key={v.violationId}
+                  style={{
+                    padding: 16,
+                    borderRadius: 8,
+                    border: '1px solid var(--cc-border)',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: 12,
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: 14 }}>
+                      {v.studentName}{' '}
+                      <span style={{ fontSize: 12, color: 'var(--cc-muted)' }}>
+                        ({v.email})
+                      </span>
+                    </div>
+                    <div
                       style={{
-                        padding: '3px 10px',
-                        borderRadius: 6,
-                        background: 'var(--cc-amber-bg)',
-                        color: 'var(--cc-amber-text)',
-                        fontSize: 12,
-                        fontWeight: 600,
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        gap: 8,
+                        marginTop: 6,
                       }}
                     >
-                      {v.violationType}
-                    </span>
-                    <span style={{ fontSize: 12, color: 'var(--cc-text)' }}>
-                      Strike {v.strikeNumber}
-                    </span>
-                    {v.loggedAt && (
-                      <span style={{ fontSize: 12, color: 'var(--cc-muted)' }}>
-                        · {new Date(v.loggedAt).toLocaleString()}
+                      <span
+                        style={{
+                          padding: '3px 10px',
+                          borderRadius: 6,
+                          background: 'var(--cc-amber-bg)',
+                          color: 'var(--cc-amber-text)',
+                          fontSize: 12,
+                          fontWeight: 600,
+                        }}
+                      >
+                        {v.violationType}
                       </span>
+                      <span style={{ fontSize: 12, color: 'var(--cc-text)' }}>
+                        Strike {v.strikeNumber}
+                      </span>
+                      {v.loggedAt && (
+                        <span
+                          style={{ fontSize: 12, color: 'var(--cc-muted)' }}
+                        >
+                          · {new Date(v.loggedAt).toLocaleString()}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div
+                    style={{ display: 'flex', alignItems: 'center', gap: 10 }}
+                  >
+                    <StatusBadge tone="red">
+                      Strike {v.strikeNumber}
+                    </StatusBadge>
+                    {v.snapshotData && (
+                      <button
+                        type="button"
+                        className="cc-btn cc-btn--outline"
+                        style={{ padding: '6px 12px', fontSize: 12 }}
+                        onClick={() => setSelectedSnapshot(v)}
+                      >
+                        View Snapshot
+                      </button>
                     )}
                   </div>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <StatusBadge tone="red">Strike {v.strikeNumber}</StatusBadge>
-                  {v.snapshotData && (
-                    <button
-                      type="button"
-                      className="cc-btn cc-btn--outline"
-                      style={{ padding: '6px 12px', fontSize: 12 }}
-                      onClick={() => setSelectedSnapshot(v)}
-                    >
-                      View Snapshot
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
           )
         ) : filteredStudents.length === 0 ? (
           <p className="portal-subtitle">No matching students found.</p>
