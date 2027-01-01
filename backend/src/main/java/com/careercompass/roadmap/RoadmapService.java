@@ -399,16 +399,20 @@ public class RoadmapService {
             codingQuestionRepository.findAllById(assessmentCodingIds).forEach(cq -> excludedTitles.add(cq.getTitle()));
         }
 
-        List<CodingQuestion> pooledCoding =
-                codingQuestionRepository.findPracticePoolByTopicId(topic.getTopicId()).stream()
-                        .filter(cq -> !assessmentCodingIds.contains(cq.getCodingId()))
-                        .filter(this::hasLeetCodeDriver)
-                        .toList();
-        if (!pooledCoding.isEmpty()) {
-            CodingQuestion reused = pooledCoding.get(0);
-            task.setCodingQuestion(reused);
-            roadmapTaskRepository.save(task);
-            return codingService.getPracticeProblem(reused.getCodingId());
+        Set<Long> usedInRoadmapIds = new HashSet<>();
+        UUID roadmapId = task.getRoadmapTopic().getRoadmap().getRoadmapId();
+        if (roadmapId != null) {
+            List<Long> roadmapTopicIds = roadmapTopicRepository.findByRoadmapIdWithHierarchy(roadmapId).stream()
+                    .map(RoadmapTopic::getRoadmapTopicId)
+                    .toList();
+            if (!roadmapTopicIds.isEmpty()) {
+                for (RoadmapTask sibling : roadmapTaskRepository.findByRoadmapTopicIds(roadmapTopicIds)) {
+                    if (!sibling.getTaskId().equals(task.getTaskId()) && sibling.getCodingQuestion() != null) {
+                        usedInRoadmapIds.add(sibling.getCodingQuestion().getCodingId());
+                        excludedTitles.add(sibling.getCodingQuestion().getTitle());
+                    }
+                }
+            }
         }
 
         String focus = task.getTitle() + (task.getDescription() != null ? " — " + task.getDescription() : "");
@@ -469,12 +473,34 @@ public class RoadmapService {
                         mergedStarterCode,
                         verified);
                 task.setCodingQuestion(saved);
+                task.setTitle(truncate(saved.getTitle(), 255, task.getTitle()));
                 roadmapTaskRepository.save(task);
                 return codingService.getPracticeProblem(saved.getCodingId());
             }
         }
 
+        List<CodingQuestion> pooledCoding =
+                codingQuestionRepository.findPracticePoolByTopicId(topic.getTopicId()).stream()
+                        .filter(cq -> !assessmentCodingIds.contains(cq.getCodingId()))
+                        .filter(cq -> !usedInRoadmapIds.contains(cq.getCodingId()))
+                        .filter(this::hasLeetCodeDriver)
+                        .toList();
+        if (!pooledCoding.isEmpty()) {
+            CodingQuestion reused = pooledCoding.get(0);
+            task.setCodingQuestion(reused);
+            task.setTitle(truncate(reused.getTitle(), 255, task.getTitle()));
+            roadmapTaskRepository.save(task);
+            return codingService.getPracticeProblem(reused.getCodingId());
+        }
+
         Long codingId = resolveCodingIdForTask(task);
+        if (task.getCodingQuestion() == null) {
+            codingQuestionRepository.findById(codingId).ifPresent(cq -> {
+                task.setCodingQuestion(cq);
+                task.setTitle(truncate(cq.getTitle(), 255, task.getTitle()));
+                roadmapTaskRepository.save(task);
+            });
+        }
         return codingService.getPracticeProblem(codingId);
     }
 

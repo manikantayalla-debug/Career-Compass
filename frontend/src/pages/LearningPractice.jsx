@@ -196,6 +196,21 @@ export default function LearningPractice() {
       setCodingLang(initialLang)
       setCodingCode(starter[initialLang] || '')
       setCodingModal({ taskId, problem: data })
+      if (data?.title) {
+        setRoadmap((prev) =>
+          prev
+            ? {
+                ...prev,
+                topics: (prev.topics || []).map((topic) => ({
+                  ...topic,
+                  tasks: (topic.tasks || []).map((t) =>
+                    t.taskId === taskId ? { ...t, title: data.title } : t
+                  ),
+                })),
+              }
+            : prev
+        )
+      }
     } catch (err) {
       setError(err.message || 'Unable to load coding problem')
     }
