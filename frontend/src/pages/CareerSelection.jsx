@@ -278,7 +278,14 @@ export default function CareerSelection() {
                     disabled={locked}
                     onClick={() => handleCareerSelect(career)}
                     className={`career-option-card${isSelected ? ' selected' : ''}`}
-                    style={locked ? { opacity: isSelected ? 1 : 0.6, cursor: 'not-allowed' } : undefined}
+                    style={
+                      locked
+                        ? {
+                            opacity: isSelected ? 1 : 0.6,
+                            cursor: 'not-allowed',
+                          }
+                        : undefined
+                    }
                   >
                     <div
                       style={{
@@ -355,7 +362,11 @@ export default function CareerSelection() {
                     disabled={locked}
                     onClick={() => handleTechToggle(tech.id)}
                     className={`cc-btn cc-btn--sm ${isActive ? 'cc-btn--blue' : 'cc-btn--outline'}`}
-                    style={locked ? { cursor: 'not-allowed', opacity: isActive ? 1 : 0.6 } : undefined}
+                    style={
+                      locked
+                        ? { cursor: 'not-allowed', opacity: isActive ? 1 : 0.6 }
+                        : undefined
+                    }
                   >
                     {tech.name}
                   </button>
@@ -421,9 +432,9 @@ export default function CareerSelection() {
                   Reset Career Track?
                 </h3>
                 <p className="portal-subtitle" style={{ marginBottom: 16 }}>
-                  Resetting your career track will clear your current
-                  assessment attempts, skill gap analysis, and personalized
-                  roadmap so you can choose a new career and start fresh.
+                  Resetting your career track will clear your current assessment
+                  attempts, skill gap analysis, and personalized roadmap so you
+                  can choose a new career and start fresh.
                 </p>
                 <div
                   style={{
